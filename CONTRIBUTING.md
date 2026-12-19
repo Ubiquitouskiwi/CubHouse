@@ -26,7 +26,7 @@ a file or folder name, or a commit message. The names are never in the repositor
 ## Setup
 
 ```bash
-git clone https://github.com/OWNER/REPO.git && cd REPO
+git clone https://github.com/Ubiquitouskiwi/CubHouse.git && cd CubHouse
 npm ci
 npm run check      # lint, tests, Postgres tests (skipped without a database), audit
 npm run dev        # http://localhost:3000, in-memory, sample data only

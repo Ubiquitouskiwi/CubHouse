@@ -98,8 +98,8 @@ never the wiki: wiki edits are overwritten on the next sync.
 Requires Node 20.19 or newer.
 
 ```bash
-git clone https://github.com/OWNER/REPO.git
-cd REPO
+git clone https://github.com/Ubiquitouskiwi/CubHouse.git
+cd CubHouse
 npm ci
 npm run dev        # http://localhost:3000 (binds to 127.0.0.1 only)
 ```
