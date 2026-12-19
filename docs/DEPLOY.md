@@ -48,7 +48,7 @@ versioned backup bucket, each with its own limited key.
 ```bash
 sudo useradd --system --home /opt/family-photos --shell /usr/sbin/nologin family-photos
 sudo useradd --system --shell /usr/sbin/nologin family-photos-backup
-sudo git clone https://github.com/OWNER/REPO.git /opt/family-photos
+sudo git clone https://github.com/Ubiquitouskiwi/CubHouse.git /opt/family-photos
 cd /opt/family-photos && sudo npm ci --omit=dev
 sudo install -d -m 0750 -o root -g family-photos /etc/family-photos
 sudo install -m 0640 -o root -g family-photos .env.example /etc/family-photos/app.env
