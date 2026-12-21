@@ -34,6 +34,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Guardian notification channels** (Settings, Notifications; guardians only). Each guardian chooses
+  how they are alerted, per event: email (default on, branded layout), Discord, Slack, Microsoft Teams
+  (Workflows webhook; Office 365 connectors are retired), Google Chat, and ntfy. Events: needs my
+  approval, my request was decided, security and account events, everyday activity. Every guardian
+  alert now goes through one dispatcher (`notifier.notifyGuardians(store, { event })`), so a pending
+  approval reaches only the OTHER guardian, on that guardian's own channels. Approvals, declines and
+  cancellations now tell the requester. Chat delivery runs in the background with 3 tries and backoff;
+  failures are logged quietly (reason code only), and email is the fallback for "needs my approval".
+  Each channel is one URL, validated against the provider's host allowlist (https, no IP literals,
+  no ports, no credentials), sealed with the app key, shown only as `host/...abcd`, never logged or
+  put in audit details or exports. Sends resolve DNS through a guard that refuses private, loopback,
+  link-local and metadata addresses and connect to the checked address, follow no redirects, time out
+  at 5 seconds, and are rate limited per channel. Messages are short, carry no photos, and neutralise
+  `@everyone`, `@here`, `<@id>` and markup (Discord `allowed_mentions` is empty). Adding or removing a
+  channel needs a fresh password check and emails the guardian. No SQL migration: settings live on the
+  guardian's own user document. Not included: Pushover and Telegram (two secrets each) and a generic
+  any-https-URL webhook (cannot be allowlisted). Builds on the shared email layout.
 - **Duplicate photos are skipped.** The browser computes a SHA-256 of each picked file (Web Crypto;
   skipped quietly where unavailable) and asks `POST /photos/upload/check` (signed in, CSRF, at most
   500 hashes, 30 checks per 10 minutes) which ones the person already uploaded, then says "N of these

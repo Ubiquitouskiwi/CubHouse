@@ -42,6 +42,10 @@ const USER_MUTABLE = [
   'mustEnrollMfa',
   'supportNotices',
   'lastLoginAt',
+  // Guardian alert channels (sealed webhook URLs); see src/services/guardianNotify.js.
+  'notifyChannels',
+  // Last delivery result per channel id, kept apart so recording it never rewrites the settings.
+  'notifyStatus',
 ];
 
 const PHOTO_BOOL = [

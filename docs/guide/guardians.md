@@ -357,4 +357,79 @@ in, a comment is reported, an account is locked after wrong passwords, a guardia
 new device, the other guardian deletes a photo, removes someone or exports the archive, and when a
 change needs your approval. There is also a daily summary of downloads. Email subjects start with
 the site name in brackets, like `[Cubhouse]`. If they land in spam, see
-[Troubleshooting](troubleshooting.md#email-alerts-go-to-spam).
+[Troubleshooting](troubleshooting.md#email-alerts-go-to-spam). To get these alerts in Discord, Slack, Teams, Google Chat or ntfy as well,
+see [Notification channels](#notification-channels).
+
+## Notification channels
+
+Besides email, each guardian can be alerted in a chat app or on a phone. Open the menu under your
+name and select **Notifications** (or **Admin**, then **My notifications**). These choices are yours
+alone: the other guardian cannot see or change them.
+
+**Who this is for:** guardians. Members never see this page.
+
+### What gets sent
+
+A short message that says what happened and links to the Admin page, for example "A change needs your
+approval. Another guardian asked to: ...". Photos are never sent. The message has the same wording as
+the email, nothing more.
+
+You choose, for email and for each channel, which of these you want:
+
+| Alert | Examples | New channel default |
+| --- | --- | --- |
+| Needs my approval | The other guardian asked for a change; a member sent in a photo | On |
+| My request was decided | The other guardian approved, declined or cancelled a request | On |
+| Security and account events | New device, lockout, reset code, a member removed, an export, support actions | On |
+| Everyday activity | Invite code used, reported comment, daily download summary | Off |
+
+Email is on for everything by default. **Needs my approval** always reaches you: if every channel you
+picked fails, or you picked none, it is sent by email.
+
+### Add a channel
+
+1. Make the address in the app (steps below).
+2. On **Notifications**, under **Add a channel**, choose the type, paste the address, add an optional
+   label and select **Add channel**. You are asked for your password first.
+3. Select **Send test** and check it arrived.
+
+The address is a secret, like a password: anyone who has it can post to that channel. The site stores
+it encrypted and afterwards shows only the host and the last four characters. If it leaks, delete the
+webhook in the app (it stops working at once) and add a new one. You get an email whenever a channel
+is added or removed, so a hijacked account cannot quietly redirect your alerts.
+
+### Getting the address
+
+- **Discord:** open the server, then the channel's **Edit Channel**, **Integrations**, **Webhooks**,
+  **New Webhook**, **Copy Webhook URL**. It starts with `https://discord.com/api/webhooks/`.
+- **Slack:** at [api.slack.com/apps](https://api.slack.com/apps) create an app, turn on **Incoming
+  Webhooks**, select **Add New Webhook to Workspace** and pick a channel. Copy the URL that starts with
+  `https://hooks.slack.com/services/`. (Slack still supports incoming webhooks; see Slack's
+  "Sending messages using incoming webhooks".)
+- **Microsoft Teams:** Microsoft retired Office 365 connector webhooks in 2026, so use **Workflows**.
+  In Teams open **Workflows**, choose the template "Post to a channel when a webhook request is
+  received", pick the team and channel, and copy the URL it gives you. It looks like
+  `https://prod-NN.<region>.logic.azure.com/workflows/...&sig=...`. Old `webhook.office.com`
+  addresses are refused.
+- **Google Chat:** in a space, open the space name, **Apps & integrations**, **Webhooks**, **Add
+  webhook**, copy the URL (`https://chat.googleapis.com/v1/spaces/.../messages?key=...&token=...`).
+  Webhooks need a Google Workspace account.
+- **ntfy:** install the ntfy app, subscribe to a long random topic name, and use
+  `https://ntfy.sh/<your-topic>`. The topic name is the secret, so make it hard to guess. A server you
+  host yourself works too (`https://ntfy.example.org/<topic>`), if it is reachable from the internet
+  over https on port 443.
+
+Only these providers' addresses are accepted, over https. Addresses that point at a private network
+or a numeric IP are refused.
+
+### If a channel stops working
+
+The Notifications page shows the last result for each channel. A failure never stops the alert:
+the site tries a few times, writes a short note in its log (never the address), and for **Needs my
+approval** falls back to email. Remove the channel and add a new address if the webhook was deleted.
+
+### Possible later additions
+
+Pushover (two values: user key and app token) and Telegram (bot token and chat id) need two secrets
+per channel, so they are not included yet. A generic "any https URL" webhook was left out on purpose,
+because it cannot be limited to a known provider.

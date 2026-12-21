@@ -33,6 +33,10 @@ Follow **docs/RUNBOOK.md, section 6 (Key escrow)** now: two offline copies of
    psql "$MIGRATION_DATABASE_URL" -c "ALTER ROLE photos_app PASSWORD '<long random>'"
    ```
 
+   Guardian notification channels need no migration (they live on the guardian's user document).
+   They do need outbound https (port 443) from the app to the chat providers, and `APP_ENCRYPTION_KEY`
+   must stay the same across restarts: saved webhook addresses are sealed with it.
+
 3. The app connects as `photos_app` with `sslmode=verify-full` and the provider's CA certificate
    (`PGSSLROOTCERT`). `photos_app` cannot change the schema or edit the audit trail.
 

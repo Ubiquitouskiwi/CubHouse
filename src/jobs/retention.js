@@ -58,6 +58,7 @@ async function runRetention({ store, config, governance, notifier, now = Date.no
       await notifier.notifyGuardians(store, {
         subject: 'Daily download summary',
         text: `${recent.length} photo download(s) by ${people} member(s) in the last day. Details are in Download history.`,
+        event: 'activity',
       });
       result.digestSent = true;
     }

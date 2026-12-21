@@ -3,6 +3,7 @@
 const config = require('./config');
 const { logger } = require('./logger');
 const { renderEmail } = require('./services/emailLayout');
+const { createGuardianNotifier } = require('./services/guardianNotify');
 
 /**
  * Guardian notifications: new-device sign-ins, invite redemptions, lockouts,
@@ -16,6 +17,13 @@ const { renderEmail } = require('./services/emailLayout');
  *
  * Messages never contain photos, captions, or another member's email: they
  * say what happened and link back to the signed-in site for details.
+ *
+ * Guardian alerts also go to each guardian's own chat or push channels
+ * (Discord, Slack, Teams, Google Chat, ntfy), chosen per event on their
+ * Notifications page. Every guardian alert passes through notifyGuardians,
+ * tagged with an event: 'approval' (needs a guardian), 'decision' (a request
+ * was approved, declined or cancelled), 'security' (the default) or
+ * 'activity' (everyday, lower priority). See src/services/guardianNotify.js.
  *
  * Delivery health: governance and security alerts depend on email, so a
  * broken SMTP setup must not be silent. `verify()` checks the connection
@@ -51,7 +59,12 @@ async function sendBrandedEmail(notifier, { to, subject, text, ...extras }) {
   await notifier.sendEmail({ to, subject, text: mail.text, html: mail.html });
 }
 
-function createNotifier({ transport = config.notifications.transport, createTransport } = {}) {
+function createNotifier({ transport = config.notifications.transport, createTransport, channelSender, channelOptions } = {}) {
+  const channels = createGuardianNotifier({
+    encryptionKey: config.encryptionKey,
+    ...(channelSender ? { sender: channelSender } : {}),
+    ...(channelOptions || {}),
+  });
   const sent = [];
   let mailer = null;
   const state = { email: transport === 'smtp' ? 'unknown' : 'not_configured', lastFailureAt: null };
@@ -114,16 +127,28 @@ function createNotifier({ transport = config.notifications.transport, createTran
     return { ...state };
   }
 
-  /** Notify every active guardian (parent). Failures are logged, not thrown. */
-  async function notifyGuardians(store, { subject, text, excludeUserId } = {}) {
+  /**
+   * Notify active guardians (parents): everyone except excludeUserId, or only
+   * onlyUserId. `event` picks which of each guardian's destinations get it.
+   * Failures are logged, not thrown.
+   */
+  async function notifyGuardians(store, { subject, text, excludeUserId, onlyUserId, event = 'security' } = {}) {
     try {
       const users = await store.listUsers();
       const guardians = users.filter(
-        (u) => u.role === 'parent' && !u.disabled && u.id !== excludeUserId
+        (u) =>
+          u.role === 'parent' && !u.disabled && u.id !== excludeUserId && (!onlyUserId || u.id === onlyUserId)
       );
       const mail = buildNoticeEmail({ ...appInfo(), subject, text, adminLink: true });
+      const adminUrl = `${config.publicOrigin}/admin`;
       await Promise.all(
-        guardians.map((g) => deliver(g.email, `[${config.app.name}] ${subject}`, mail.text, mail.html))
+        guardians.map((g) =>
+          channels
+            .dispatch(store, g, event, { title: subject, text, url: adminUrl }, () =>
+              deliver(g.email, `[${config.app.name}] ${subject}`, mail.text, mail.html)
+            )
+            .catch((err) => logger.warn({ err: { message: err.message } }, 'guardian notification failed'))
+        )
       );
     } catch (err) {
       logger.warn({ err: { message: err.message } }, 'guardian notification failed');
@@ -163,7 +188,10 @@ function createNotifier({ transport = config.notifications.transport, createTran
     await deliver(to, subject, mail.text, mail.html);
   }
 
-  return { notifyGuardians, notifyUser, sendEmail, emailAvailable, verify, status, sent };
+  /** Wait for background chat deliveries (tests, shutdown). */
+  const idle = () => channels.idle();
+
+  return { notifyGuardians, notifyUser, sendEmail, emailAvailable, verify, status, sent, channels, idle };
 }
 
 module.exports = { createNotifier, buildNoticeEmail, sendBrandedEmail };

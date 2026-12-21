@@ -80,8 +80,36 @@ function createGovernance({ store, config, notifier, executors }) {
         ? `A protected change was requested: "${summary}". It will take effect after the safety delay (${takesEffect}) unless cancelled.`
         : `Another guardian asked to: "${summary}". Sign in to approve or decline it.`,
       excludeUserId: solo ? undefined : requestedBy,
+      event: solo ? 'security' : 'approval',
     });
     return { status: 'pending', request };
+  }
+
+  /**
+   * Tell the guardian who asked that the other guardian decided, or, when the
+   * requester cancelled their own request, tell the other guardians (who were
+   * asked to approve it). Uses each guardian's own channel settings.
+   */
+  async function tellRequester(req, request, outcome) {
+    const decidedBy = req.session.userId;
+    const who = (await store.findUserById(decidedBy)) || {};
+    const name = who.displayName || 'A guardian';
+    const summary = `"${request.summary}"`;
+    if (request.requestedBy !== decidedBy) {
+      await notifier.notifyGuardians(store, {
+        subject: `Your request was ${outcome}`,
+        text: `${name} ${outcome} your request: ${summary}.`,
+        onlyUserId: request.requestedBy,
+        event: 'decision',
+      });
+    } else {
+      await notifier.notifyGuardians(store, {
+        subject: 'A request was cancelled',
+        text: `${name} cancelled their request: ${summary}.`,
+        excludeUserId: request.requestedBy,
+        event: 'decision',
+      });
+    }
   }
 
   /** A second guardian approves; the requester cannot approve their own. */
@@ -108,6 +136,7 @@ function createGovernance({ store, config, notifier, executors }) {
       return { ok: false, error: 'That request is no longer pending.' };
     }
     const result = await execute(decided, req);
+    await tellRequester(req, decided, 'approved');
     return { ok: true, result };
   }
 
@@ -123,6 +152,7 @@ function createGovernance({ store, config, notifier, executors }) {
         targetId: id,
         details: { type: decided.type, summary: decided.summary },
       });
+      await tellRequester(req, decided, 'declined');
     }
     return Boolean(decided);
   }
