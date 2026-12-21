@@ -83,9 +83,9 @@
           <ul class="carousel-track" data-carousel-track>
             <% recentPhotos.forEach(function (photo) { %>
               <li class="carousel-slide">
-                <a class="feed-card" href="/photos/<%= photo.id %>"<%- isProtected(photo) ? ' data-protect-photo' : '' %>>
-                  <img src="/media/<%= photo.id %>/thumb"<%- isProtected(photo) ? ' draggable="false"' : '' %> alt="<%= photo.caption || 'Family photo' %>"
-                    loading="lazy" />
+                <a class="feed-card" href="/photos/<%= photo.id %>">
+                  <span class="photo-protect-wrap"<%- isProtected(photo) ? ' data-protect-photo' : '' %>><img src="/media/<%= photo.id %>/thumb"<%- isProtected(photo) ? ' draggable="false"' : '' %> alt="<%= photo.caption || 'Family photo' %>"
+                    loading="lazy" /></span>
                   <span class="feed-caption">
                     <%= photo.caption || 'Untitled' %>
                   </span>
@@ -280,8 +280,8 @@
                                   <% if (!photo.visibleToMe) { %>
                                     <span class="contribution-thumb contribution-thumb-pending" aria-hidden="true"></span>
                                   <% } else { %>
-                                    <img class="contribution-thumb" src="/media/<%= photo.id %>/thumb" alt=""<%- isProtected(photo) ? ' data-protect-photo draggable="false"' : '' %>
-                                      loading="lazy" />
+                                    <span class="photo-protect-wrap contribution-thumb-wrap"<%- isProtected(photo) ? ' data-protect-photo' : '' %>><img class="contribution-thumb" src="/media/<%= photo.id %>/thumb" alt=""<%- isProtected(photo) ? ' draggable="false"' : '' %>
+                                      loading="lazy" /></span>
                                   <% } %>
                                   <span class="contribution-caption">
                                     <%= photo.caption || 'Untitled' %>

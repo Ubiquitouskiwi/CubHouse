@@ -59,14 +59,15 @@ test('gallery: only the downloads-off tile is marked', async (t) => {
 
 test('home feed: marks downloads-off photos for a member, none for a parent', async (t) => {
   const { member, parent } = await setup(t);
-  assert.match((await member.get('/home')).body, /feed-card"[^>]*data-protect-photo/);
+  assert.match((await member.get('/home')).body, /feed-card"[^>]*>\s*<span class="photo-protect-wrap" data-protect-photo/);
   assert.doesNotMatch((await parent.get('/home')).body, /data-protect-photo/);
 });
 
 test('every page loads photo-protect.js from the site itself, with no inline script added', async (t) => {
   const { env, member } = await setup(t);
   const page = await member.get('/photos');
-  assert.match(page.body, /<script src="\/photo-protect\.js" defer><\/script>/);
+  assert.match(page.body, /<script src="\/photo-protect\.js\?v=[^"]+" defer><\/script>/);
+  assert.match(page.body, /<script src="\/lightbox\.js\?v=[^"]+"><\/script>/);
   const csp = page.headers['content-security-policy'];
   assert.doesNotMatch(csp, /unsafe-inline/);
   const js = await rawRequest(env.base, '/photo-protect.js');

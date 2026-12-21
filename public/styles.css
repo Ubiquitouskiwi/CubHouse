@@ -2589,6 +2589,24 @@ button.reaction-chip:hover {
    Photos the viewer may not download: no long-press callout, no selection or
    drag, and the image ignores the pointer so the browser's "Save image" has no
    image to act on. Taps and clicks reach the button or link around the image. */
+[data-protect-photo] {
+  /* WebKit hit-tests the container (the image ignores the pointer), so the
+     long-press callout must be switched off here as well as on the image. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.photo-protect-wrap {
+  display: block;
+  line-height: 0;
+}
+
+.contribution-thumb-wrap {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
 [data-protect-photo] img {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
