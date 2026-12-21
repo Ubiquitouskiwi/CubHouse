@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+const express = require('express');
 const Busboy = require('busboy');
 const { createRouter } = require('../security/asyncRouter');
 const { requireAuth, requireParent } = require('../auth');
@@ -26,6 +28,7 @@ const { audit } = require('../audit');
 const { str, strList, validateCaption } = require('../validation');
 
 const UPLOAD_PATHS = ['/photos/upload', '/photos/trace'];
+const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 /**
  * The bulk uploader on Home sends each file with `Accept: application/json`
@@ -211,6 +214,32 @@ function photoRoutes(ctx) {
     res.json(await limiters.uploadAllowance(req));
   });
 
+  // Which of these files has this person already uploaded? Takes SHA-256 hashes
+  // computed in the browser; answers with the ones that match. Only the
+  // caller's own uploads are looked at, so it reveals nothing about anyone else.
+  router.post(
+    '/photos/upload/check',
+    requireAuth,
+    limiters.hashCheckLimiter,
+    express.json({ limit: '64kb' }),
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      const list = req.body && req.body.hashes;
+      const max = config.uploads.hashCheckMax;
+      if (!Array.isArray(list) || list.length === 0) {
+        return res.status(400).json(uploadError('bad_request', 'Send a list of file hashes.'));
+      }
+      if (list.length > max) {
+        return res.status(413).json(uploadError('too_many', `Check at most ${max} files at a time.`));
+      }
+      if (!list.every((h) => typeof h === 'string' && SHA256_HEX.test(h))) {
+        return res.status(400).json(uploadError('bad_request', 'Each hash must be 64 hex characters.'));
+      }
+      const known = await store.findUploadedHashes(req.user.id, [...new Set(list)]);
+      return res.json({ ok: true, known });
+    }
+  );
+
   router.post('/photos/upload', requireAuth, limiters.uploadLimiter, async (req, res) => {
     const user = req.user;
     const back = safeReturnPath(req, '/photos');
@@ -253,6 +282,23 @@ function photoRoutes(ctx) {
       return fail(400, 'bad_caption', captionCheck.error);
     }
 
+    // The server hashes the bytes it received. A hash sent by the browser is
+    // never trusted: it only matters if it matches this one, and this one is
+    // what is checked and stored.
+    const contentHash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+    if ((await store.findUploadedHashes(user.id, [contentHash])).length > 0) {
+      // Cheap, and not a failure: give the slot back and say so plainly.
+      if (req.uploadSlot) {
+        req.uploadSlot.refund();
+      }
+      const message = 'You already uploaded this photo, so it was skipped.';
+      if (json) {
+        return res.status(200).json({ ok: true, duplicate: true, photo: null, message });
+      }
+      req.flash('success', message);
+      return res.redirect(back);
+    }
+
     let ingested;
     try {
       ingested = await media.ingest(file.buffer);
@@ -274,6 +320,7 @@ function photoRoutes(ctx) {
       height: ingested.height,
       uploadedBy: user.id,
       uploadedByName: user.displayName,
+      contentHash,
       pendingApproval: !isParent,
       hidden: false,
       downloadable: false,

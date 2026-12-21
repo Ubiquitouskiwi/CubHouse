@@ -201,6 +201,7 @@ The main ones:
 | `DATABASE_URL` | yes | PostgreSQL, `sslmode=verify-full` |
 | `MEDIA_BACKEND`, `DO_SPACES_*` | yes | The private media bucket |
 | `SMTP_URL`, `NOTIFY_FROM`, `ALERT_EMAIL` | yes | Guardian notifications and operator alerts. Email subjects start with `[APP_NAME]`; `NOTIFY_FROM` defaults to `APP_NAME <no-reply@localhost>` |
+| `UPLOAD_RATE_LIMIT`, `UPLOAD_RATE_WINDOW_SECONDS`, `UPLOAD_CONCURRENCY` | no (60, 600, 3) | Upload overload protection, per person, **rolling**: at most this many uploads in any window of this many seconds, and this many at the same moment. It is not a cap on how many photos are kept: the extra photos wait in the browser and start by themselves as the window moves. |
 | `BACKUP_BUCKET`, `AGE_RECIPIENTS_FILE`, `*_S3CMD_CONFIG` | yes | Encrypted backups |
 
 ## How it works

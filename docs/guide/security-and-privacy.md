@@ -85,7 +85,13 @@ password (and code) again, unless they confirmed in the last 5 minutes. See
 
 To slow down anyone guessing, the site limits how often some things can be tried from one place:
 signing in, using access and reset codes, creating accounts, posting comments and reactions, and
-uploading. Normal use never hits these limits. If you do, wait a little and try again.
+uploading. Normal use never hits these limits. If you do, wait a little and try again. Uploads
+are the exception: they use a rolling limit that only paces how fast photos go up (never how many
+you can keep), and extra photos queue in your browser and start by themselves.
+
+To skip duplicates, the page computes a SHA-256 fingerprint of each file you pick and sends only
+that. The site stores it with your own photo and compares it with your own uploads only. It is never
+shown to anyone, and it is deleted with the photo.
 
 ## What is kept, and for how long
 

@@ -109,10 +109,13 @@ Type it exactly as given, with the email the guardian expected. Otherwise ask fo
 - "This is an iPhone HEIC photo." See the first point. Photos picked from the iPhone's photo
   library are usually converted for you; HEIC files copied to a computer are not.
 - "The connection dropped." Your Wi-Fi or mobile signal cut out. Once it is back, select **Retry**
-  on the photo, or **Retry failed** for all of them.
-- "Upload limit reached for now." Each person can upload about 120 photos an hour. The form shows
-  how many you can still add and when your limit resets. If a pick was cut short, the photos left
-  out are listed; add them again after the reset. Wait a while, then select **Retry failed**.
+  on the photo, or **Retry all failed** for all of them.
+- "Waiting for the server to have room" or a photo that says **Waiting, starts in about N
+  seconds**. The site takes a few photos at a time and a limited number in any ten minutes per
+  person, so it is not overloaded. Nothing is lost: waiting photos start by themselves. Keep the
+  page open. If you closed it, pick the photos again; the ones already uploaded are skipped.
+- "Already on the site, so it was skipped." You already uploaded this exact file (or you picked it
+  twice). Nothing to do. It is checked per person, so someone else's copy does not count.
 - "You were signed out" or "This page expired." Refresh the page, sign in if asked, and add the
   photos that did not go through. Photos marked **Added** or **Sent for approval** are already safe.
 - "Already in this list, so it was skipped." You picked the same photo twice. Nothing to do.
