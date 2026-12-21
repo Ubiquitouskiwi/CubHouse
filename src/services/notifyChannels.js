@@ -124,7 +124,10 @@ function parseChannelUrl(kind, raw) {
 /** "hooks.slack.com/...abcd": enough to recognise it, not to use it. */
 function maskUrl(url) {
   const u = new URL(url);
-  return `${u.hostname}/\u2026${url.slice(-4)}`;
+  // A short secret (a brief ntfy topic) would be shown whole by its last four
+  // characters, so only longer ones get a suffix.
+  const secret = `${u.pathname.split('/').pop()}${u.search}`;
+  return secret.length >= 16 ? `${u.hostname}/\u2026${url.slice(-4)}` : `${u.hostname}/\u2026`;
 }
 
 // --- Message text --------------------------------------------------------

@@ -89,6 +89,11 @@ test('maskUrl shows host and the last four characters only', () => {
   assert.ok(!m.includes('T0AAAAAAA'));
 });
 
+test('maskUrl hides the suffix when it would reveal a short secret', () => {
+  assert.equal(maskUrl('https://ntfy.sh/test'), 'ntfy.sh/\u2026');
+  assert.equal(maskUrl(NTFY), 'ntfy.sh/\u2026x7k2');
+});
+
 // --- Address guard (SSRF) ------------------------------------------------
 
 test('isBlockedAddress blocks private, loopback, link-local, metadata and mapped addresses', () => {
@@ -230,6 +235,7 @@ test('guardian adds a channel: sealed at rest, masked on the page, no secret in 
   const page = (await a.get('/settings/notifications')).body;
   assert.ok(page.includes('hooks.slack.com/\u2026uvwx'));
   assert.ok(page.includes('Family chat'));
+  assert.ok(page.includes('Email (parent@test.com)'), 'own address shown');
   assert.ok(!page.includes('abcdefghijklmnopqrstuvwx') && !page.includes('T0AAAAAAA'));
   const audit = JSON.stringify(await env.store.listSecurityAuditEvents());
   assert.ok(audit.includes('notify.channel_added'));
@@ -300,7 +306,9 @@ test('Send test posts to my channel once, records the result, and is rate limite
   assert.equal(sender.calls.length, 1);
   assert.equal(sender.calls[0].url, 'https://ntfy.sh/');
   assert.equal(sender.calls[0].body.topic, 'family-alerts-x7k2');
-  assert.equal((await userDoc(env, parent.id)).notifyChannels.channels[0].lastStatus, 'ok');
+  const doc = await userDoc(env, parent.id);
+  assert.equal(doc.notifyStatus[id].lastStatus, 'ok');
+  assert.equal(doc.notifyChannels.channels[0].lastStatus, undefined, 'status is kept apart from settings');
   for (let i = 0; i < 6; i += 1) {
     await a.post(`/settings/notifications/channels/${id}/test`);
   }
@@ -358,9 +366,40 @@ test('email is the fallback for "needs my approval" when every chosen channel fa
 
   assert.ok(sender.calls.length >= 1);
   assert.deepEqual(notifier.sent.map((m) => m.to), ['parent2@test.com'], 'fallback email');
-  const ch = (await userDoc(env, parent2.id)).notifyChannels.channels[0];
-  assert.equal(ch.lastStatus, 'failed');
-  assert.ok(!JSON.stringify(ch).includes('abcdefghijklmnopqrstuvwxyz_ABCD'));
+  const doc = await userDoc(env, parent2.id);
+  assert.equal(doc.notifyStatus[id].lastStatus, 'failed');
+  assert.ok(!JSON.stringify(doc.notifyStatus).includes('abcdefghijklmnopqrstuvwxyz_ABCD'));
+});
+
+test('a failed status write does not stop the approval fallback email', async (t) => {
+  const { env, notifier, a, b, parent2 } = await boot(t, () => ({ ok: false, status: 400, reason: 'http_400' }));
+  await addChannel(b, 'discord', DISCORD);
+  const id = (await userDoc(env, parent2.id)).notifyChannels.channels[0].id;
+  await b.post('/settings/notifications/events', { [`ch_${id}_approval`]: 'on' });
+  notifier.sent.length = 0;
+  const update = env.store.updateUser.bind(env.store);
+  env.store.updateUser = async (uid, changes) => {
+    if (changes.notifyStatus) {
+      throw new Error('database down');
+    }
+    return update(uid, changes);
+  };
+  await a.post('/admin/access-codes', { note: 'for Grandpa' });
+  await notifier.idle();
+  assert.deepEqual(notifier.sent.map((m) => m.to), ['parent2@test.com']);
+});
+
+test('recording a delivery result never restores a removed channel or undoes a setting', async (t) => {
+  const { env, notifier, b, parent2 } = await boot(t);
+  await addChannel(b, 'discord', DISCORD);
+  const before = await userDoc(env, parent2.id);
+  const id = before.notifyChannels.channels[0].id;
+  // A delivery started, then the guardian removed the channel before it finished.
+  await b.post(`/settings/notifications/channels/${id}/delete`);
+  await notifier.channels.testChannel(env.store, before, id, { title: 't', text: 'x' });
+  const after = await userDoc(env, parent2.id);
+  assert.equal(after.notifyChannels.channels.length, 0);
+  assert.deepEqual(after.notifyStatus || {}, {});
 });
 
 test('no fallback email when the channel delivered; none for other events', async (t) => {

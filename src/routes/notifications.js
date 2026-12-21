@@ -30,7 +30,8 @@ module.exports = function notificationRoutes(ctx) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.render('notifications', {
       title: 'Notifications',
-      prefs: publicView(req.user.notifyChannels),
+      prefs: publicView(req.user),
+      accountEmail: req.user.email,
       kinds: KINDS,
       events: EVENTS,
       eventKeys: EVENT_KEYS,
@@ -90,7 +91,7 @@ module.exports = function notificationRoutes(ctx) {
     for (const e of EVENT_KEYS) {
       grid.email[e] = on(`email_${e}`);
     }
-    for (const c of publicView(req.user.notifyChannels).channels) {
+    for (const c of publicView(req.user).channels) {
       grid.channels[c.id] = Object.fromEntries(EVENT_KEYS.map((e) => [e, on(`ch_${c.id}_${e}`)]));
     }
     await channels.saveEvents(store, req.user, grid);

@@ -25,7 +25,7 @@
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Email (<%= currentUser.email %>)</th>
+            <th scope="row">Email (<%= accountEmail %>)</th>
             <% eventKeys.forEach(function (e) { %>
               <td><input type="checkbox" name="email_<%= e %>" value="on" <%= prefs.email[e] ? 'checked' : '' %>
                 aria-label="Email: <%= events[e].label %>" /></td>

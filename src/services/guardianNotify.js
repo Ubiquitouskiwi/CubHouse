@@ -11,8 +11,9 @@ const { KINDS, parseChannelUrl, maskUrl, buildRequest, createSender } = require(
  *
  * Stored on the guardian's own user document as `notifyChannels`:
  *   { email: { approval, decision, security, activity },
- *     channels: [{ id, kind, label, sealed, mask, events, createdAt,
- *                  lastStatus, lastAt, lastReason }] }
+ *     channels: [{ id, kind, label, sealed, mask, events, createdAt }] }
+ * and, separately, `notifyStatus`: { [channelId]: { lastStatus, lastAt, lastReason } }
+ * (written by background deliveries, so it never overwrites the settings).
  * `sealed` is the webhook URL encrypted with the app key (AES-256-GCM, bound
  * to the user and channel id). The plain URL exists only in memory while a
  * message is sent. No migration: user documents are schemaless.
@@ -52,20 +53,27 @@ function normalizePrefs(stored) {
         mask: String(c.mask || ''),
         events: eventsFrom(c.events, CHANNEL_DEFAULT_EVENTS),
         createdAt: c.createdAt || null,
-        lastStatus: c.lastStatus || null,
-        lastAt: c.lastAt || null,
-        lastReason: c.lastReason || null,
       })),
   };
 }
 
 /** What the settings page may see: never the sealed value or the URL. */
-function publicView(stored) {
-  const prefs = normalizePrefs(stored);
+function publicView(user) {
+  const prefs = normalizePrefs(user && user.notifyChannels);
+  const status = (user && user.notifyStatus) || {};
   return {
     email: prefs.email,
-    channels: prefs.channels.map(({ sealed, ...rest }) => rest), // eslint-disable-line no-unused-vars
-    canAdd: prefs.channels.length < MAX_CHANNELS,
+    // Explicit fields: the sealed value never leaves this module.
+    channels: prefs.channels.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      label: c.label,
+      mask: c.mask,
+      events: c.events,
+      createdAt: c.createdAt,
+      lastStatus: (status[c.id] && status[c.id].lastStatus) || null,
+      lastReason: (status[c.id] && status[c.id].lastReason) || null,
+    })),    canAdd: prefs.channels.length < MAX_CHANNELS,
   };
 }
 
@@ -136,25 +144,31 @@ function createGuardianNotifier({
     return { ok: Boolean(result.ok), reason: result.ok ? null : result.reason || 'failed' };
   }
 
-  /** Remember the last outcome on the channel, writing only when it changed. */
+  /**
+   * Remember the last outcome per channel, writing only when it changed. This
+   * touches only `notifyStatus`, never the settings, so a channel removed or
+   * an event switched off meanwhile is not undone. shortcut: two deliveries
+   * finishing at the same instant can drop one status line; it self-corrects
+   * on the next delivery.
+   */
   async function recordResults(store, userId, results) {
-    // Re-read so a settings change made meanwhile is not overwritten.
     const fresh = await store.findUserById(userId);
     if (!fresh) {
       return;
     }
-    const prefs = normalizePrefs(fresh.notifyChannels);
+    const live = new Set(normalizePrefs(fresh.notifyChannels).channels.map((c) => c.id));
+    const status = { ...(fresh.notifyStatus || {}) };
     let changed = false;
     for (const { id, ok, reason } of results) {
-      const c = prefs.channels.find((x) => x.id === id);
-      const status = ok ? 'ok' : 'failed';
-      if (c && (c.lastStatus !== status || c.lastReason !== (reason || null))) {
-        Object.assign(c, { lastStatus: status, lastAt: new Date(now()).toISOString(), lastReason: reason || null });
+      const next = ok ? 'ok' : 'failed';
+      const prev = status[id];
+      if (live.has(id) && (!prev || prev.lastStatus !== next || prev.lastReason !== (reason || null))) {
+        status[id] = { lastStatus: next, lastAt: new Date(now()).toISOString(), lastReason: reason || null };
         changed = true;
       }
     }
     if (changed) {
-      await store.updateUser(userId, { notifyChannels: prefs });
+      await store.updateUser(userId, { notifyStatus: status });
     }
   }
 
@@ -188,7 +202,10 @@ function createGuardianNotifier({
             return { id: c.id, ...r };
           })
         );
-        await recordResults(store, guardian.id, results);
+        // Bookkeeping must never block the fallback email.
+        await recordResults(store, guardian.id, results).catch((err) =>
+          logger.warn({ err: { message: err && err.message } }, 'guardian channel status not saved')
+        );
         if (critical && !emailWanted && results.every((r) => !r.ok)) {
           await sendEmail();
         }
@@ -219,9 +236,6 @@ function createGuardianNotifier({
       mask: maskUrl(parsed.url),
       events: { ...CHANNEL_DEFAULT_EVENTS },
       createdAt: new Date(now()).toISOString(),
-      lastStatus: null,
-      lastAt: null,
-      lastReason: null,
     };
     prefs.channels.push(channel);
     await store.updateUser(user.id, { notifyChannels: prefs });
@@ -235,7 +249,8 @@ function createGuardianNotifier({
       return null;
     }
     prefs.channels = prefs.channels.filter((c) => c.id !== channelId);
-    await store.updateUser(user.id, { notifyChannels: prefs });
+    const { [found.id]: dropped, ...status } = user.notifyStatus || {}; // eslint-disable-line no-unused-vars
+    await store.updateUser(user.id, { notifyChannels: prefs, notifyStatus: status });
     return { id: found.id, kind: found.kind };
   }
 
@@ -260,7 +275,7 @@ function createGuardianNotifier({
       return { ok: false, reason: 'rate_limited', kind: channel.kind };
     }
     const r = await sendToChannel(user.id, channel, message, { attempts: 1 });
-    await recordResults(store, user.id, [{ id: channel.id, ...r }]);
+    await recordResults(store, user.id, [{ id: channel.id, ...r }]).catch(() => {});
     return { ...r, kind: channel.kind };
   }
 

@@ -371,8 +371,10 @@ async function main() {
   const shutdown = (signal) => {
     logger.info({ signal }, 'shutting down');
     // Write the last minute of buffered usage counts (flush never rejects).
-    server.close(() => usage.flush().then(() => process.exit(0)));
-    setTimeout(() => process.exit(0), 10 * 1000).unref();
+    // Also let pending guardian chat alerts (and their email fallback) finish.
+    server.close(() => Promise.all([usage.flush(), notifier.idle()]).then(() => process.exit(0)));
+    // Chat sends retry at most 3 x 5 s plus backoff, so allow 30 s.
+    setTimeout(() => process.exit(0), 30 * 1000).unref();
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
