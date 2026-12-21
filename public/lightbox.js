@@ -18,36 +18,30 @@
   var pageLink = lightbox.querySelector('[data-lightbox-page]');
   var closeBtn = lightbox.querySelector('[data-lightbox-close]');
 
-  // The address comes from a page attribute, so it is checked before use: it
-  // must resolve to this site and, for the image, to a /media/ path. Anything
-  // else (another origin, javascript:, data:) is ignored.
-  function sameSitePath(value, prefix) {
-    if (typeof value !== 'string' || value === '') {
-      return '';
-    }
-    var url;
-    try {
-      url = new URL(value, window.location.origin);
-    } catch (err) {
-      return '';
-    }
-    if (url.origin !== window.location.origin || (prefix && url.pathname.indexOf(prefix) !== 0)) {
-      return '';
-    }
-    return url.pathname + url.search;
+  // The addresses come from page attributes, so only the photo ID is taken
+  // from them, and only when it is a plain ID (letters, digits, - and _). The
+  // address itself is then built from fixed text, so nothing else (another
+  // site, javascript:, markup) can get through.
+  var PLAIN_ID = '([A-Za-z0-9_-]{1,64})';
+  var IMAGE_PATH = new RegExp('^/media/' + PLAIN_ID + '/display$');
+  var PAGE_PATH = new RegExp('^/photos/' + PLAIN_ID + '$');
+
+  function photoIdFrom(value, pattern) {
+    var match = typeof value === 'string' ? pattern.exec(value) : null;
+    return match ? match[1] : '';
   }
 
   function open(src, cap, href, protect) {
-    var safeSrc = sameSitePath(src, '/media/');
-    if (!safeSrc) {
+    var id = photoIdFrom(src, IMAGE_PATH);
+    if (!id) {
       return;
     }
-    image.setAttribute('src', safeSrc);
+    image.setAttribute('src', '/media/' + encodeURIComponent(id) + '/display');
     image.setAttribute('alt', cap || 'Photo');
     caption.textContent = cap || '';
-    var safeHref = sameSitePath(href, '/');
-    if (pageLink && safeHref) {
-      pageLink.setAttribute('href', safeHref);
+    var pageId = photoIdFrom(href, PAGE_PATH);
+    if (pageLink && pageId) {
+      pageLink.setAttribute('href', '/photos/' + encodeURIComponent(pageId));
     }
     frame.classList.remove('is-zoomed');
     // Protected photos: no context menu / drag on the frame (see photo-protect.js).
