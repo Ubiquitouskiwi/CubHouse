@@ -21,6 +21,17 @@ All notable changes to this project are documented here. The format follows
   open, a prompt appears if they try to leave with photos pending, and a reload says which photos
   were still waiting (names only, in `sessionStorage`; never file bytes).
 
+### Security
+
+- **Browser "Save image" paths are closed for photos a viewer cannot download.** Thumbnails, the
+  lightbox, the photo page and the home feed block the right-click / long-press menu and dragging
+  on those images only (not the page, so text, links, copy, keyboard and screen readers still work;
+  alt text is unchanged). Parents, and members on a downloads-on photo, are unaffected and keep the
+  traced Download button. This is a deterrent: it cannot stop screenshots or developer tools. The
+  new `public/photo-protect.js` is a same-origin file, so the Content-Security-Policy is unchanged.
+- **Audit of what a member can save** is in `docs/PHOTO_SAVE_AUDIT.md`, with a recommended
+  follow-up (a visible Ref code on viewed copies).
+
 ### Added
 
 - **Duplicate photos are skipped.** The browser computes a SHA-256 of each picked file (Web Crypto;

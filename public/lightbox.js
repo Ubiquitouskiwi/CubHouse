@@ -13,18 +13,22 @@
   }
 
   var image = lightbox.querySelector('[data-lightbox-image]');
+  var frame = lightbox.querySelector('[data-lightbox-frame]') || image.parentNode;
   var caption = lightbox.querySelector('[data-lightbox-caption]');
   var pageLink = lightbox.querySelector('[data-lightbox-page]');
   var closeBtn = lightbox.querySelector('[data-lightbox-close]');
 
-  function open(src, cap, href) {
+  function open(src, cap, href, protect) {
     image.setAttribute('src', src);
     image.setAttribute('alt', cap || 'Photo');
     caption.textContent = cap || '';
     if (pageLink && href) {
       pageLink.setAttribute('href', href);
     }
-    image.classList.remove('is-zoomed');
+    frame.classList.remove('is-zoomed');
+    // Protected photos: no context menu / drag on the frame (see photo-protect.js).
+    image.draggable = !protect;
+    frame.toggleAttribute('data-protect-photo', Boolean(protect));
     lightbox.hidden = false;
     document.body.classList.add('lightbox-open');
   }
@@ -32,7 +36,8 @@
   function close() {
     lightbox.hidden = true;
     image.setAttribute('src', '');
-    image.classList.remove('is-zoomed');
+    frame.removeAttribute('data-protect-photo');
+    frame.classList.remove('is-zoomed');
     document.body.classList.remove('lightbox-open');
   }
 
@@ -42,15 +47,17 @@
       open(
         btn.getAttribute('data-src'),
         btn.getAttribute('data-caption'),
-        btn.getAttribute('data-href')
+        btn.getAttribute('data-href'),
+        btn.hasAttribute('data-protect-photo')
       );
     });
   });
 
-  // Click the image to toggle zoom.
-  image.addEventListener('click', function (e) {
+  // Click the image to toggle zoom. The listener is on the frame because a
+  // protected image ignores the pointer (CSS), so the click lands on the frame.
+  frame.addEventListener('click', function (e) {
     e.stopPropagation();
-    image.classList.toggle('is-zoomed');
+    frame.classList.toggle('is-zoomed');
   });
 
   if (closeBtn) {

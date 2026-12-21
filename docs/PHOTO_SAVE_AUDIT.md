@@ -50,7 +50,7 @@ download route (permission checked, ledger row written before bytes are sent, wa
   normal browser behaviour, plus the real Download button.
 - Finding 1 is not fixed here. Watermarking `display` changes pipeline output and cost for every
   view, and the Ref code must say who viewed (a new ledger row per view or a per-session token).
-  See `docs/PHOTO_SAVE_AUDIT.md#follow-up-design` below.
+  See "Follow-up design" below.
 
 ## Follow-up design
 
