@@ -2545,7 +2545,7 @@ button.reaction-chip:hover {
 /* Support > Test tools > Email previews: light and dark side by side. */
 .email-preview-pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
   gap: 1rem;
 }
 
