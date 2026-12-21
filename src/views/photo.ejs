@@ -22,7 +22,9 @@
 </section>
 
 <section class="card photo-detail">
-  <img class="photo-detail-image" src="/media/<%= photo.id %>/display" alt="<%= photo.caption || 'Family photo' %>" />
+  <div class="photo-detail-frame"<%- cap.download ? '' : ' data-protect-photo' %>>
+    <img class="photo-detail-image" src="/media/<%= photo.id %>/display" alt="<%= photo.caption || 'Family photo' %>"<%- cap.download ? '' : ' draggable="false"' %> />
+  </div>
   <div class="photo-detail-actions">
     <% if (cap.download) { %>
       <a class="primary-button" href="/photos/<%= photo.id %>/download">Download</a>

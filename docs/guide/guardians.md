@@ -38,25 +38,33 @@ You can upload one photo or a whole batch at once.
    addresses.
 4. Optional: in **Share using a profile**, pick an [upload profile](#upload-profiles) to share them
    right away. Leave it on **Keep it private for now** to share later.
-5. Select **Upload photos**. Keep the page open until it says **Finished**.
+5. Select **Upload photos**. Keep the page open until it says **Finished**. Photos that cannot go
+   right away wait in line and start on their own.
 
 ![The Add a photo form after a batch: a summary reading 6 photos added, 3 failed with a View the new photos button, and the failed files at the top of the list, each with its reason and Retry or Remove](img/guardian-upload.png)
 
 While the batch uploads, each photo shows where it is: **Waiting**, **Uploading** with a percentage,
 **Saving** (the site is removing location details), then **Added** or **Failed** with the reason.
-Three photos go at a time, and one failure does not stop the others.
+Right after you pick, the form tells you how many are already on the site (it compares a
+fingerprint of each file with your own earlier uploads; nobody else's) and uploads only the new
+ones. The site takes three photos at a time and about 60 in any ten minutes per person (your host
+can change this with `UPLOAD_RATE_LIMIT`, `UPLOAD_RATE_WINDOW_SECONDS` and `UPLOAD_CONCURRENCY`).
+This protects the connection and the server; it never limits how many photos you can keep. Photos
+beyond what can go now wait in line, say when they start, and start by themselves. One failure does
+not stop the others.
 
 - Select **Cancel** on a photo, or **Cancel all**, to stop. Once a photo says **Saving** it can no
   longer be cancelled.
-- When the batch ends, a summary says how many were added and how many failed. Failed photos move
-  to the top of the list. Select **Retry** on one, or **Retry failed** for all of them.
+- When the batch ends, a report lists the photos in groups: **Uploaded**, **Already on the site
+  (skipped)**, **Waiting or not sent** and **Failed**, with names and small previews. Failed photos
+  show the reason. Select **Retry** on one, or **Retry all failed**.
 - Select **View the new photos** to open **Photos**, or **View** on one photo to open it.
-- If you try to leave the page mid-upload, your browser asks you to confirm first.
-- Above the list, the form says how many more photos you can add right now. If you pick more than
-  that, it keeps the first ones you picked, tells you how many it kept and lists the ones it left
-  out, and says when your limit resets. At zero, picking is switched off until then. Nothing is
-  dropped quietly. The limit itself is still enforced by the site.
-- JPEG, PNG, WebP or AVIF, up to 15 MB each, and about 120 photos an hour. Videos and iPhone HEIC
+- **Keep the page open** until the queue finishes. Photos still waiting live only in your browser,
+  so closing the page stops them. Your browser asks you to confirm if you try to leave. If you do
+  leave, pick the photos again later: ones that already went up are skipped automatically.
+- The same photo uploaded twice by the same person is skipped. Two different people may each upload
+  the same picture. If you delete a photo, it can be uploaded again.
+- JPEG, PNG, WebP or AVIF, up to 15 MB each. Videos and iPhone HEIC
   files cannot be uploaded yet. Files like these fail straight away, before anything is sent.
 - Every photo is rebuilt from its pixels. GPS location, camera model and every other hidden detail
   are removed. The original file is not kept.
@@ -137,6 +145,16 @@ Further down:
 - **Download history for this photo**: who downloaded it and when.
 
 ![The Download history for this photo table, with a Ref code, who, when and network](img/guardian-photo-downloads.png)
+
+### What "No download" does and does not stop
+
+On a photo where a family member cannot download, the site turns off the browser's right-click and
+long-press "Save image" menu and image dragging for that photo. This is a deterrent, not a lock. It
+does not stop screenshots, screen recordings or the browser's developer tools, and no website can:
+only a phone app can block screenshots. That is why downloads carry a visible Ref code and are
+written to the Download history. Treat anything a person can see on screen as something they could
+copy, and share only with people you trust. You and family members who are allowed to download
+still get the normal **Download** button.
 
 ### Comments as a guardian
 

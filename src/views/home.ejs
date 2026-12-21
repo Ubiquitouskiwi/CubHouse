@@ -84,8 +84,8 @@
             <% recentPhotos.forEach(function (photo) { %>
               <li class="carousel-slide">
                 <a class="feed-card" href="/photos/<%= photo.id %>">
-                  <img src="/media/<%= photo.id %>/thumb" alt="<%= photo.caption || 'Family photo' %>"
-                    loading="lazy" />
+                  <span class="photo-protect-wrap"<%- isProtected(photo) ? ' data-protect-photo' : '' %>><img src="/media/<%= photo.id %>/thumb"<%- isProtected(photo) ? ' draggable="false"' : '' %> alt="<%= photo.caption || 'Family photo' %>"
+                    loading="lazy" /></span>
                   <span class="feed-caption">
                     <%= photo.caption || 'Untitled' %>
                   </span>
@@ -186,7 +186,11 @@
                             <form method="post" action="/photos/upload" class="upload-form" data-upload-form
                               enctype="multipart/form-data"
                               data-max-bytes="<%= uploadLimits.maxBytes %>"
-                              data-per-hour="<%= uploadLimits.perHour %>"
+                              data-rate="<%= uploadLimits.rate %>"
+                              data-window-seconds="<%= uploadLimits.windowSeconds %>"
+                              data-concurrency="<%= uploadLimits.concurrency %>"
+                              data-check-url="/photos/upload/check"
+                              data-check-max="500"
                               data-remaining="<%= uploadAllowance.remaining %>"
                               data-reset-time="<%= uploadAllowance.resetTime || '' %>"
                               data-allowance-url="/photos/upload/allowance"
@@ -196,18 +200,16 @@
                                   <label class="upload-file">
                                     <span class="upload-file-label" data-upload-pick-label>Choose a photo</span>
                                     <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif"
-                                      data-upload-input required aria-describedby="upload-allowance upload-limits"
-                                      <%= uploadAllowance.remaining <= 0 ? 'disabled' : '' %> />
+                                      data-upload-input required aria-describedby="upload-allowance upload-limits" />
                                   </label>
                                   <span class="upload-drop-text" data-upload-drop-text hidden>or drag photos here</span>
                                 </div>
                                 <p class="upload-allowance" id="upload-allowance" data-upload-allowance><%= uploadAllowanceText %></p>
-                                <div class="upload-cap-notice" data-upload-capped hidden></div>
+                                <div class="upload-resumed" data-upload-resumed role="status" hidden></div>
                                 <p class="upload-hint muted" id="upload-limits">
                                   Photos only: JPEG, PNG, WebP, or AVIF, up to
                                   <%= Math.round(uploadLimits.maxBytes / (1024 * 1024)) %> MB each.
-                                  <span data-upload-multi-hint hidden>Pick as many as you like (about
-                                    <%= uploadLimits.perHour %> an hour).</span>
+                                  <span data-upload-multi-hint hidden><%= uploadLimitsText %></span>
                                   Videos and iPhone HEIC files cannot be uploaded yet.
                                 </p>
                                 <div class="upload-row">
@@ -238,13 +240,16 @@
                                     <p class="upload-overall-text" data-upload-overall></p>
                                     <progress class="upload-overall-bar" data-upload-progress max="100" value="0"
                                       aria-label="Overall upload progress"></progress>
-                                    <p class="upload-keep-open muted" data-upload-keep-open hidden>
-                                      Keep this page open until the uploads finish.
+                                    <p class="upload-keep-open" data-upload-keep-open hidden>
+                                      Keep this page open until the queue finishes. If you close it, files still
+                                      waiting will not upload. You can pick them again later; photos already
+                                      uploaded will be skipped automatically.
                                     </p>
                                   </div>
+                                  <p class="upload-precheck" data-upload-precheck hidden></p>
                                   <div class="upload-summary" data-upload-summary tabindex="-1" hidden></div>
                                   <div class="upload-queue-actions">
-                                    <button type="button" class="btn-sm" data-upload-retry-all hidden>Retry failed</button>
+                                    <button type="button" class="btn-sm" data-upload-retry-all hidden>Retry all failed</button>
                                     <button type="button" class="btn-sm" data-upload-cancel-all hidden>Cancel all</button>
                                     <button type="button" class="btn-sm" data-upload-clear hidden>Clear the list</button>
                                   </div>
@@ -275,8 +280,8 @@
                                   <% if (!photo.visibleToMe) { %>
                                     <span class="contribution-thumb contribution-thumb-pending" aria-hidden="true"></span>
                                   <% } else { %>
-                                    <img class="contribution-thumb" src="/media/<%= photo.id %>/thumb" alt=""
-                                      loading="lazy" />
+                                    <span class="photo-protect-wrap contribution-thumb-wrap"<%- isProtected(photo) ? ' data-protect-photo' : '' %>><img class="contribution-thumb" src="/media/<%= photo.id %>/thumb" alt=""<%- isProtected(photo) ? ' draggable="false"' : '' %>
+                                      loading="lazy" /></span>
                                   <% } %>
                                   <span class="contribution-caption">
                                     <%= photo.caption || 'Untitled' %>

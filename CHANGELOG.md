@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Photo upload limit is now rolling and only protects the server.** It was a fixed hourly window
+  (120 per hour, reset all at once, counted per request). It is now per person: at most
+  `UPLOAD_RATE_LIMIT` uploads (default 60) in any rolling `UPLOAD_RATE_WINDOW_SECONDS` (default 600),
+  and `UPLOAD_CONCURRENCY` (default 3) at the same moment. A slot frees exactly one window after it
+  was used, a refused upload gets `429` with an exact `Retry-After`, and the limit never caps how many
+  photos a person can keep. Duplicates cost no slot. State is per app process (one container).
+- **Nothing picked is dropped any more.** The old "keep the first N, drop the rest" selection cap is
+  gone. Extra photos wait in the browser, show Waiting / Starting / Uploading / Done / Already on the
+  site / Failed, show "starts in about N seconds" when known, and start by themselves as the limit
+  allows (Retry-After honoured, with a backoff). A persistent note tells people to keep the page
+  open, a prompt appears if they try to leave with photos pending, and a reload says which photos
+  were still waiting (names only, in `sessionStorage`; never file bytes).
+
+### Security
+
+- **Browser "Save image" paths are closed for photos a viewer cannot download.** Thumbnails, the
+  lightbox, the photo page and the home feed block the right-click / long-press menu and dragging
+  on those images only (not the page, so text, links, copy, keyboard and screen readers still work;
+  alt text is unchanged). Parents, and members on a downloads-on photo, are unaffected and keep the
+  traced Download button. This is a deterrent: it cannot stop screenshots or developer tools. The
+  new `public/photo-protect.js` is a same-origin file, so the Content-Security-Policy is unchanged.
+- **Audit of what a member can save** is in `docs/PHOTO_SAVE_AUDIT.md`, with a recommended
+  follow-up (a visible Ref code on viewed copies).
+
 ### Added
 
 - **Guardian notification channels** (Settings, Notifications; guardians only). Each guardian chooses
@@ -25,6 +51,22 @@ All notable changes to this project are documented here. The format follows
   channel needs a fresh password check and emails the guardian. No SQL migration: settings live on the
   guardian's own user document. Not included: Pushover and Telegram (two secrets each) and a generic
   any-https-URL webhook (cannot be allowlisted). Builds on the shared email layout.
+- **Duplicate photos are skipped.** The browser computes a SHA-256 of each picked file (Web Crypto;
+  skipped quietly where unavailable) and asks `POST /photos/upload/check` (signed in, CSRF, at most
+  500 hashes, 30 checks per 10 minutes) which ones the person already uploaded, then says "N of these
+  are already on the site and will be skipped, M are new" before uploading only the new ones. The
+  upload route recomputes the hash from the bytes it receives (a hash sent by the browser is never
+  trusted) and answers an already-uploaded file with a non-error `200 { ok: true, duplicate: true }`.
+  Checked per uploader only: two family members may upload the same picture, nobody sees anyone
+  else's hashes, and deleting a photo forgets its hash. **Database:** run
+  `deploy/sql/006_photo_content_hash.sql` (two generated nullable columns and one index on
+  `app_photos`; needs PostgreSQL 12+). Until it is applied the app still runs and simply does not
+  detect duplicates.
+- **Upload report** after each batch: Uploaded, Already on the site, Waiting or not sent, Failed
+  (with a plain reason and a Retry per photo), with file names and small previews, plus **Retry all
+  failed**. Announced to screen readers and fully keyboard-operable. The limits are explained next to
+  the picker.
+
 - One shared HTML email layout (`src/services/emailLayout.js`, `renderEmail({ subject, text })`) for
   every email the site sends: invites, guardian notices, member notices, support-action notices,
   the test email and the operator alerts (`scripts/send-alert.js`: backup failed, backup didn't

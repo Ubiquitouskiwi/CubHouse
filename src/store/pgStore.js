@@ -542,9 +542,35 @@ class PgStore {
       commentsEnabled: fields.commentsEnabled !== false,
       reactionsEnabled: fields.reactionsEnabled !== false,
       profileId: fields.profileId || null,
+      contentHash: fields.contentHash || null,
       createdAt: new Date().toISOString(),
     };
     return this.insert('app_photos', photo);
+  }
+
+  /**
+   * Which of these SHA-256 hashes this person has already uploaded. Reads the
+   * generated columns from 006_photo_content_hash.sql (indexed together), so
+   * a deleted photo, whose row is gone, is forgotten with it.
+   */
+  async findUploadedHashes(userId, hashes) {
+    if (!hashes.length) {
+      return [];
+    }
+    try {
+      const { rows } = await this.pool.query(
+        'SELECT DISTINCT content_hash FROM app_photos WHERE uploader_id = $1 AND content_hash = ANY($2::text[])',
+        [String(userId), hashes]
+      );
+      return rows.map((r) => r.content_hash);
+    } catch (err) {
+      // 42703 = undefined_column: the app was deployed before the migration.
+      // Uploads must keep working; the duplicate check starts once it is applied.
+      if (err && err.code === '42703') {
+        return [];
+      }
+      throw err;
+    }
   }
 
   async findPhotoById(id) {

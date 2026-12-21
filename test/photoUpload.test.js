@@ -215,9 +215,9 @@ test('json: a signed-out upload is refused with the "signed_out" code', async (t
   assert.equal((await env.store.listPhotos()).length, 0);
 });
 
-test('json: the hourly upload limit still applies and answers "rate_limited"', async (t) => {
+test('json: the rolling upload limit still applies and answers "rate_limited" with Retry-After', async (t) => {
   const { env, parent } = await setup(t);
-  const { UPLOADS_PER_HOUR } = require('../src/security/rateLimiters');
+  const UPLOADS_PER_HOUR = config.uploads.rateLimit;
   await parent.refreshToken();
   const token = parent.token;
   let last;
@@ -227,6 +227,7 @@ test('json: the hourly upload limit still applies and answers "rate_limited"', a
   }
   assert.equal(last.status, 429);
   assert.equal(parse(last).error.code, 'rate_limited');
+  assert.ok(Number(last.headers['retry-after']) > 0);
   assert.equal((await env.store.listPhotos()).length, 0);
 });
 
@@ -247,7 +248,7 @@ test('home renders the uploader with its limits for both roles', async (t) => {
     const body = (await client.get('/home')).body;
     assert.match(body, new RegExp(`data-uploader-role="${role}"`));
     assert.match(body, /data-max-bytes="\d+"/);
-    assert.match(body, /data-per-hour="120"/);
+    assert.match(body, /data-rate="\d+"/);
     assert.match(body, /up to\s+15 MB each/);
     assert.match(body, /aria-live="polite" data-upload-live/);
   }
@@ -255,27 +256,9 @@ test('home renders the uploader with its limits for both roles', async (t) => {
 
 // -- Upload allowance (issue #35) ------------------------------------------
 
-test('allowance: computeAllowance covers unused, partly used, exact limit, and an expired window', () => {
-  const { computeAllowance } = require('../src/security/rateLimiters');
-  const now = Date.parse('2026-01-01T12:00:00Z');
-  const later = new Date(now + 30 * 60 * 1000);
-  assert.deepEqual(computeAllowance({ limit: 10, info: undefined, now }), {
-    limit: 10, used: 0, remaining: 10, resetTime: null,
-  });
-  const part = computeAllowance({ limit: 10, info: { totalHits: 4, resetTime: later }, now });
-  assert.equal(part.remaining, 6);
-  assert.equal(part.resetTime, later.toISOString());
-  assert.equal(computeAllowance({ limit: 10, info: { totalHits: 10, resetTime: later }, now }).remaining, 0);
-  assert.equal(computeAllowance({ limit: 10, info: { totalHits: 12, resetTime: later }, now }).remaining, 0);
-  // A window that has passed counts for nothing.
-  const reset = computeAllowance({ limit: 10, info: { totalHits: 10, resetTime: new Date(now - 1) }, now });
-  assert.equal(reset.remaining, 10);
-  assert.equal(reset.resetTime, null);
-});
-
 test('allowance: the endpoint reads the same limiter that enforces the limit, and never counts itself', async (t) => {
   const { parent, member } = await setup(t);
-  const { UPLOADS_PER_HOUR } = require('../src/security/rateLimiters');
+  const UPLOADS_PER_HOUR = config.uploads.rateLimit;
   const first = await parent.get('/photos/upload/allowance');
   assert.equal(first.status, 200);
   assert.match(first.headers['cache-control'], /no-store/);
@@ -297,12 +280,12 @@ test('allowance: the endpoint reads the same limiter that enforces the limit, an
   // Home shows it before picking.
   const home = (await parent.get('/home')).body;
   assert.match(home, new RegExp(`data-remaining="${UPLOADS_PER_HOUR - 3}"`));
-  assert.match(home, /You can add \d+ more photos right now\./);
+  assert.match(home, /You can add \d+ photos right now\. Any beyond that wait in line/);
 });
 
-test('allowance: signed-out callers are refused, and at the limit the picker is disabled with the reset time', async (t) => {
+test('allowance: signed-out callers are refused, and at the limit the picker stays usable and says photos will wait', async (t) => {
   const { env, parent } = await setup(t);
-  const { UPLOADS_PER_HOUR } = require('../src/security/rateLimiters');
+  const UPLOADS_PER_HOUR = config.uploads.rateLimit;
   const anon = await env.client().get('/photos/upload/allowance', { headers: { accept: 'application/json' } });
   assert.notEqual(anon.status, 200);
 
@@ -312,8 +295,8 @@ test('allowance: signed-out callers are refused, and at the limit the picker is 
   }
   assert.equal(parse(await parent.get('/photos/upload/allowance')).remaining, 0);
   const home = (await parent.get('/home')).body;
-  assert.match(home, /You have reached your upload limit for now\. You can add more photos in about \d+ minutes?\./);
-  assert.match(home, /data-upload-input[^>]*disabled/);
+  assert.match(home, /Photos you pick will wait in line and start on their own, the next one in about \d+ minutes?\./);
+  assert.doesNotMatch(home, /data-upload-input[^>]*disabled/);
   // The server still enforces the limit if the client is bypassed.
   const over = await parent.postMultipart('/photos/upload', { _csrf: parent.token }, null, { csrf: false, ...JSON_ACCEPT });
   assert.equal(over.status, 429);

@@ -1315,13 +1315,6 @@ body.lightbox-open {
   max-height: 72vh;
   object-fit: contain;
   border-radius: 8px;
-  cursor: zoom-in;
-  transition: transform 0.15s ease;
-}
-
-.lightbox-image.is-zoomed {
-  transform: scale(1.8);
-  cursor: zoom-out;
 }
 
 .lightbox-caption {
@@ -2517,7 +2510,8 @@ button.reaction-chip:hover {
   font-weight: 600;
 }
 
-.upload-cap-notice {
+.upload-precheck,
+.upload-resumed {
   margin: 0.5rem 0;
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--border, currentColor);
@@ -2525,15 +2519,40 @@ button.reaction-chip:hover {
   overflow-wrap: anywhere;
 }
 
-.upload-cap-notice p {
-  margin: 0 0 0.4rem;
+.upload-resumed p {
+  margin: 0;
 }
 
-.upload-cap-list {
+.upload-keep-open {
+  padding: 0.5rem 0.7rem;
+  border-left: 4px solid var(--accent);
+  border-radius: 0.25rem;
+}
+
+.upload-report-title {
+  margin: 0.8rem 0 0.3rem;
+  font-size: 1rem;
+}
+
+.upload-report-list {
   margin: 0;
-  padding-left: 1.2rem;
-  max-height: 10rem;
-  overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.upload-report-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.upload-report-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .upload-drop.is-disabled,
@@ -2564,4 +2583,46 @@ button.reaction-chip:hover {
 .email-preview-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* --- Photo save deterrents (see public/photo-protect.js) ---
+   Photos the viewer may not download: no long-press callout, no selection or
+   drag, and the image ignores the pointer so the browser's "Save image" has no
+   image to act on. Taps and clicks reach the button or link around the image. */
+[data-protect-photo] {
+  /* WebKit hit-tests the container (the image ignores the pointer), so the
+     long-press callout must be switched off here as well as on the image. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.photo-protect-wrap {
+  display: block;
+  line-height: 0;
+}
+
+.contribution-thumb-wrap {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+[data-protect-photo] img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.lightbox-frame {
+  display: inline-block;
+  line-height: 0;
+  cursor: zoom-in;
+  transition: transform 0.15s ease;
+}
+
+.lightbox-frame.is-zoomed {
+  transform: scale(1.8);
+  cursor: zoom-out;
 }

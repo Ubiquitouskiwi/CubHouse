@@ -5,8 +5,7 @@ const { requireAuth, hashPassword, verifyPassword } = require('../auth');
 const { portalCapabilities, photoCapabilities, canViewPhoto, ROLE_LABELS, PHOTO_AUDIENCE } = require('../permissions');
 const { checkNewPassword } = require('../security/passwordPolicy');
 const { audit } = require('../audit');
-const { UPLOADS_PER_HOUR } = require('../security/rateLimiters');
-const { allowanceText } = require('../../public/photo-upload');
+const { allowanceText, limitsText } = require('../../public/photo-upload');
 const {
   THEMES,
   str,
@@ -71,6 +70,7 @@ module.exports = function pageRoutes(ctx) {
       photoCount: visiblePhotos.length,
       albumCount: myAlbums.length,
       recentPhotos: visiblePhotos.slice(0, 6),
+      isProtected: (photo) => !photoCapabilities(viewer, photo).download,
       recentAlbums: myAlbums.slice(0, 4),
       myUploads: allPhotos
         .filter((p) => p.uploadedBy === user.id)
@@ -81,9 +81,19 @@ module.exports = function pageRoutes(ctx) {
       groups,
       profiles,
       audiences: PHOTO_AUDIENCE,
-      uploadLimits: { maxBytes: config.uploads.maxBytes, perHour: UPLOADS_PER_HOUR },
+      uploadLimits: {
+        maxBytes: config.uploads.maxBytes,
+        rate: config.uploads.rateLimit,
+        windowSeconds: config.uploads.rateWindowSeconds,
+        concurrency: config.uploads.concurrency,
+      },
       uploadAllowance,
       uploadAllowanceText: allowanceText(uploadAllowance),
+      uploadLimitsText: limitsText({
+        rate: config.uploads.rateLimit,
+        windowSeconds: config.uploads.rateWindowSeconds,
+        concurrency: config.uploads.concurrency,
+      }),
     });
   });
 
