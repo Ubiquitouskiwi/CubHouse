@@ -149,7 +149,7 @@ test('SMTP status: host, port, scheme and hints shown; credentials never shown; 
   const page = await o.get('/support/tools');
   assert.equal(page.status, 200);
   for (const want of ['smtp.example.com', '2587', 'smtps', 'implicit TLS', 'on &#34;localhost&#34;', 'domain: localhost', 'sent through smtp.example.com']) {
-    assert.ok(page.body.includes(want) || new RegExp(want).test(page.body), `missing ${want}`);
+    assert.ok(page.body.includes(want), `missing ${want}`);
   }
   assert.match(page.body, /use smtp:\/\/ \(STARTTLS\)/);
   assert.ok(!page.body.includes('hunter2secret'));
