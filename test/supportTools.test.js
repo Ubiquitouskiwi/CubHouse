@@ -72,7 +72,8 @@ test('test email goes to the operator by default, fixed text, masked audit event
   assert.equal(env.notifier.sent.length, 1);
   assert.equal(env.notifier.sent[0].to, OP_EMAIL);
   assert.equal(env.notifier.sent[0].subject, tools.TEST_EMAIL.subject);
-  assert.equal(env.notifier.sent[0].text, tools.TEST_EMAIL.text);
+  assert.ok(env.notifier.sent[0].text.includes(tools.TEST_EMAIL.text));
+  assert.match(env.notifier.sent[0].html, /<table/);
   assert.ok(!res.body.includes(OP_EMAIL), 'the full address is not echoed');
   const [ev] = await auditOf(env, 'support.test_email');
   assert.equal(ev.details.recipient, 's\u2022\u2022\u2022@test.com');
@@ -192,4 +193,36 @@ test('parseSingleAddress accepts one plain address only', () => {
     'A <a@b.example>', 'a@b.example\nBcc: c@d.example', 'a b@c.example', `${'a'.repeat(250)}@b.example`]) {
     assert.equal(tools.parseSingleAddress(bad), null, JSON.stringify(bad));
   }
+});
+
+test('email previews: operator-only, GET, fixed samples, framed with their own narrow policy', async (t) => {
+  const { env, o } = await setup(t);
+  const page = await o.get('/support/tools');
+  assert.equal(page.status, 200);
+  assert.match(page.body, /Email previews/);
+  assert.match(page.body, /<iframe sandbox=""[^>]*src="\/support\/tools\/email-preview\/invite\/light"/);
+  assert.match(page.body, /email-preview\/invite\/dark/);
+  assert.doesNotMatch(page.body, /srcdoc|allow-scripts|allow-same-origin/);
+
+  const frame = await o.get('/support/tools/email-preview/invite/dark');
+  assert.equal(frame.status, 200);
+  assert.match(frame.body, /@media all \{/);
+  assert.match(frame.body, /SAMPLE-AAAA-BBBB-CCCC/);
+  const csp = frame.headers['content-security-policy'];
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /script-src|allow-/);
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.equal(frame.headers['x-frame-options'], 'SAMEORIGIN');
+
+  assert.equal((await o.get('/support/tools/email-preview/nope/light')).status, 404);
+  assert.equal((await o.get('/support/tools/email-preview/invite/purple')).status, 404);
+  assert.equal(env.notifier.sent.length, 0, 'previews send nothing');
+});
+
+test('email previews: anonymous and non-operators are refused', async (t) => {
+  const { env } = await setup(t);
+  assert.equal((await env.client().get('/support/tools/email-preview/invite/light')).location, '/login');
+  const c = env.client();
+  await c.login('parent@test.com');
+  assert.equal((await c.get('/support/tools/email-preview/invite/light')).status, 403);
 });

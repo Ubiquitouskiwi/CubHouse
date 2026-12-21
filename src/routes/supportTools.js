@@ -7,6 +7,8 @@ const { audit } = require('../audit');
 const { str } = require('../validation');
 const { maskEmail } = require('../services/support');
 const tools = require('../services/devTools');
+const { sendBrandedEmail } = require('../notify');
+const { previewEmails, forceScheme } = require('../services/emailPreviews');
 
 /**
  * Developer test tools under Support (operator role only): send one fixed
@@ -50,6 +52,12 @@ module.exports = function supportToolsRoutes(ctx) {
       title: 'Test tools',
       app: tools.appInfo({ config }),
       email: tools.emailStatus({ config, notifier }),
+      previews: previewEmails({ appName: config.app.name }).map(({ id, label, subject, text }) => ({
+        id,
+        label,
+        subject,
+        text,
+      })),
       env: tools.envSanity(process.env, config),
       ownEmail: maskEmail(req.user.email),
       result: null,
@@ -60,6 +68,24 @@ module.exports = function supportToolsRoutes(ctx) {
   }
 
   router.get('/support/tools', pageLimiter, requireOperator, (req, res) => render(req, res));
+
+  // One sample email as an iframe document. GET only, fixed sample data, no store access, nothing sent.
+  // The page's CSP forbids inline styles, which an email needs, so these documents get their own
+  // narrow policy: no scripts, no network, inline styles only, framed by this site only, and
+  // sandboxed again here in case the iframe attribute is ever dropped.
+  router.get('/support/tools/email-preview/:id/:scheme', pageLimiter, requireOperator, (req, res) => {
+    const item = previewEmails({ appName: config.app.name }).find((p) => p.id === req.params.id);
+    if (!item || !['light', 'dark'].includes(req.params.scheme)) {
+      return res.status(404).type('text/plain').send('Not found');
+    }
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; sandbox"
+    );
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    return res.type('html').send(forceScheme(item.html, req.params.scheme));
+  });
 
   router.post('/support/tools/email/test', sendLimiter, requireOperator, async (req, res) => {
     const operator = req.user;
@@ -83,7 +109,7 @@ module.exports = function supportToolsRoutes(ctx) {
 
     let outcome;
     try {
-      await notifier.sendEmail({ to, subject: tools.TEST_EMAIL.subject, text: tools.TEST_EMAIL.text });
+      await sendBrandedEmail(notifier, { to, subject: tools.TEST_EMAIL.subject, text: tools.TEST_EMAIL.text });
       outcome = { ok: true, message: `Sent to ${maskEmail(to)}. Check that inbox (and spam).` };
     } catch (err) {
       outcome = { ok: false, message: `Sending failed: ${tools.describeSendError(err)}` };

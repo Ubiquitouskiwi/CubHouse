@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- One shared HTML email layout (`src/services/emailLayout.js`, `renderEmail({ subject, text })`) for
+  every email the site sends: invites, guardian notices, member notices, support-action notices,
+  the test email and the operator alerts (`scripts/send-alert.js`: backup failed, backup didn't
+  run). A caller gives only a subject and body text; the layout adds the branded header, light and
+  dark colours, footer, inbox preview line and the plain-text part, built from the same text so the
+  two never drift. Body rules: blank line = paragraph, newline = line break, `- ` lines = bullets,
+  bare http(s) URLs become links; everything is escaped. Optional code box and button. No images,
+  remote fonts or tracking. `sendBrandedEmail(notifier, { to, subject, text })` sends a new email
+  with just those fields, and `notifier.sendEmail` wraps any text-only message in the layout, so no
+  plain-text-only email can leave. Subjects, the `[App]` prefix and masking are unchanged. The
+  layout imports nothing from the app, so the alert script loads it without config or a database.
+- **Email previews** under **Support, Test tools** (support account only, rate limited): every
+  template with made-up sample data, light and dark side by side, plus the plain-text version.
+  Each preview is a sandboxed iframe (no scripts) served by a GET route with its own narrow content
+  policy (no network, inline styles only, framed by this site only). Nothing is sent and no family
+  data is read.
 - Developer test tools under Support (**Support, Test tools**, support account only; guardians and
   members get 403). **Send a test email**: one fixed message to the support account's own address,
   or to one other outside address (never to an address that belongs to an account on the site);
