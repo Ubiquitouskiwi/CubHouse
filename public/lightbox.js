@@ -18,12 +18,36 @@
   var pageLink = lightbox.querySelector('[data-lightbox-page]');
   var closeBtn = lightbox.querySelector('[data-lightbox-close]');
 
+  // The address comes from a page attribute, so it is checked before use: it
+  // must resolve to this site and, for the image, to a /media/ path. Anything
+  // else (another origin, javascript:, data:) is ignored.
+  function sameSitePath(value, prefix) {
+    if (typeof value !== 'string' || value === '') {
+      return '';
+    }
+    var url;
+    try {
+      url = new URL(value, window.location.origin);
+    } catch (err) {
+      return '';
+    }
+    if (url.origin !== window.location.origin || (prefix && url.pathname.indexOf(prefix) !== 0)) {
+      return '';
+    }
+    return url.pathname + url.search;
+  }
+
   function open(src, cap, href, protect) {
-    image.setAttribute('src', src);
+    var safeSrc = sameSitePath(src, '/media/');
+    if (!safeSrc) {
+      return;
+    }
+    image.setAttribute('src', safeSrc);
     image.setAttribute('alt', cap || 'Photo');
     caption.textContent = cap || '';
-    if (pageLink && href) {
-      pageLink.setAttribute('href', href);
+    var safeHref = sameSitePath(href, '/');
+    if (pageLink && safeHref) {
+      pageLink.setAttribute('href', safeHref);
     }
     frame.classList.remove('is-zoomed');
     // Protected photos: no context menu / drag on the frame (see photo-protect.js).
