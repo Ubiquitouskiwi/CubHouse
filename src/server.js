@@ -34,6 +34,7 @@ const supportRoutes = require('./routes/support');
 const supportToolsRoutes = require('./routes/supportTools');
 const { parseFrom } = require('./services/devTools');
 const usageRoutes = require('./routes/usage');
+const notificationRoutes = require('./routes/notifications');
 
 // Stylesheet cache-busting token, computed once at boot (not per request).
 const ASSET_VERSION = (() => {
@@ -172,6 +173,7 @@ async function buildApp(store, options = {}) {
   app.use('/', pageRoutes(ctx));
   app.use('/', accountRoutes(ctx));
   app.use('/', usageRoutes(ctx));
+  app.use('/', notificationRoutes(ctx));
   app.use('/', adminRoutes(ctx));
   app.use('/', photoRoutes(ctx));
   app.use('/', albumRoutes(ctx));

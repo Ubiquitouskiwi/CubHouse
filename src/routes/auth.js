@@ -416,6 +416,7 @@ module.exports = function authRoutes(ctx) {
       await notifier.notifyGuardians(store, {
         subject: 'An invite code was used',
         text: `${user.displayName} joined using an invite code${claimed.note ? ` ("${claimed.note}")` : ''}.`,
+        event: 'activity',
       });
 
       await store.updateUser(user.id, { knownDevices: [deviceFingerprint(req, config.session.secret)] });

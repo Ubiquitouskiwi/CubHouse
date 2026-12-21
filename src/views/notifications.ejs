@@ -1,0 +1,123 @@
+<%- include('partials/header') %>
+
+<section class="card">
+  <h1>Notifications</h1>
+  <p class="muted">
+    Choose how you are alerted when the other guardian asks for a change, and about security events.
+    These choices are yours alone: the other guardian cannot see or change them, and neither can members.
+    Messages say what happened and link to the admin page. They never include photos.
+  </p>
+</section>
+
+<section class="card" id="notify-choices">
+  <h2>Where each alert goes</h2>
+  <form method="post" action="/settings/notifications/events" class="stacked-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Destination</th>
+            <% eventKeys.forEach(function (e) { %>
+              <th scope="col" title="<%= events[e].hint %>"><%= events[e].label %></th>
+            <% }) %>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Email (<%= currentUser.email %>)</th>
+            <% eventKeys.forEach(function (e) { %>
+              <td><input type="checkbox" name="email_<%= e %>" value="on" <%= prefs.email[e] ? 'checked' : '' %>
+                aria-label="Email: <%= events[e].label %>" /></td>
+            <% }) %>
+          </tr>
+          <% prefs.channels.forEach(function (c) { %>
+            <tr>
+              <th scope="row">
+                <%= kinds[c.kind].label %><%= c.label ? ' (' + c.label + ')' : '' %>
+                <br /><code><%= c.mask %></code>
+              </th>
+              <% eventKeys.forEach(function (e) { %>
+                <td><input type="checkbox" name="ch_<%= c.id %>_<%= e %>" value="on" <%= c.events[e] ? 'checked' : '' %>
+                  aria-label="<%= kinds[c.kind].label %>: <%= events[e].label %>" /></td>
+              <% }) %>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">
+      "Needs my approval" always reaches you: if every channel you chose fails, or you chose none, it is sent by
+      email. Everyday activity is off for new channels so a chat room is not flooded.
+    </p>
+    <button type="submit">Save choices</button>
+  </form>
+</section>
+
+<section class="card" id="notify-channels">
+  <h2>Your channels</h2>
+  <ul class="plain-list">
+    <li>
+      <strong>Email</strong> <span class="muted">(<%= emailAvailable ? 'on this site' : 'not set up on this site' %>)</span>
+      <% if (emailAvailable) { %>
+        <form method="post" action="/settings/notifications/email/test" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="ghost-button">Send test</button>
+        </form>
+      <% } %>
+    </li>
+    <% prefs.channels.forEach(function (c) { %>
+      <li>
+        <strong><%= kinds[c.kind].label %></strong><%= c.label ? ' (' + c.label + ')' : '' %>
+        <code><%= c.mask %></code>
+        <span class="muted">
+          <% if (c.lastStatus === 'ok') { %>last delivery worked<% } else if (c.lastStatus === 'failed') { %>last delivery failed (<%= c.lastReason %>)<% } else { %>not tested yet<% } %>
+        </span>
+        <form method="post" action="/settings/notifications/channels/<%= c.id %>/test" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="ghost-button">Send test</button>
+        </form>
+        <form method="post" action="/settings/notifications/channels/<%= c.id %>/delete" class="inline-form"
+          data-confirm="Remove this channel?">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="link-button danger">Remove</button>
+        </form>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+
+<% if (prefs.canAdd) { %>
+<section class="card" id="notify-add">
+  <h2>Add a channel</h2>
+  <p class="muted">
+    The address is a secret: anyone who has it can post to that channel. It is stored encrypted and only a short
+    masked form is shown afterwards. Confirming it is you (password) is required to add or remove a channel.
+  </p>
+  <form method="post" action="/settings/notifications/channels" class="stacked-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <label>
+      Type
+      <select name="kind" required>
+        <% Object.keys(kinds).forEach(function (k) { %>
+          <option value="<%= k %>"><%= kinds[k].label %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>
+      Webhook or topic address
+      <input type="text" name="url" maxlength="600" required autocomplete="off" spellcheck="false"
+        data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"
+        placeholder="https://..." />
+    </label>
+    <label>
+      Label (optional)
+      <input type="text" name="label" maxlength="40" autocomplete="off" placeholder="Family chat" />
+    </label>
+    <button type="submit">Add channel</button>
+  </form>
+  <p class="muted">Where to find the address is in the guardian guide, "Notification channels".</p>
+</section>
+<% } %>
+
+<%- include('partials/footer') %>

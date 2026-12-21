@@ -73,6 +73,9 @@
                 <a class="profile-dropdown-item" href="/admin/usage">Usage</a>
               <% } %>
               <a class="profile-dropdown-item" href="/settings/security">Security</a>
+              <% if (can.manageMembers) { %>
+                <a class="profile-dropdown-item" href="/settings/notifications">Notifications</a>
+              <% } %>
               <form class="profile-dropdown-form" method="post" action="/logout">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                 <button type="submit" class="profile-dropdown-item profile-dropdown-signout">Sign out</button>

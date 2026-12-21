@@ -286,6 +286,7 @@ function photoRoutes(ctx) {
       await notifier.notifyGuardians(store, {
         subject: 'A photo is waiting for approval',
         text: `${user.displayName} sent in a photo. It stays private until a guardian approves it.`,
+        event: 'approval',
       });
       return done(photo, 'awaiting_approval', 'Thanks! Your photo was sent to the parents for approval.');
     }
@@ -722,6 +723,7 @@ function photoRoutes(ctx) {
     await notifier.notifyGuardians(store, {
       subject: 'A comment was reported',
       text: 'A family member reported a comment. Review it in Admin, Reports.',
+      event: 'activity',
     });
     req.flash('success', 'Thanks. The parents will take a look.');
     return res.redirect(`/photos/${photo.id}#comments`);
