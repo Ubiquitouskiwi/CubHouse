@@ -20,6 +20,7 @@ monthly run). `production` never gets a commit of its own, so it is always an an
 | --- | --- | --- |
 | `ci.yml` | push to `beta`/`production`, PRs into them; called by `promote.yml` | lint, in-memory tests, audit, safe production boot, shellcheck (Node 20, 22, 24); the suite on PostgreSQL; the forbidden-names check |
 | `promote.yml` | the button, and monthly (1st, 15:00 UTC) | runs `ci.yml` on beta, checks the commit, fast-forwards `production` |
+| `release.yml` | CI, CodeQL or Secret scan finishing on `production`; the button (on `production`) | when all three passed on the production tip, publishes the tarball, SBOM, checksums and attestation as a GitHub Release ([RELEASES.md](RELEASES.md)) |
 | `codeql.yml` | push to `beta`/`production`, PRs into them, weekly | CodeQL security queries |
 | `gitleaks.yml` | push to `beta`/`production`, PRs into them | secret scan of the full history |
 | `dependency-review.yml` | PRs into `beta`/`production` | new vulnerable or badly licensed dependencies (public repository only) |

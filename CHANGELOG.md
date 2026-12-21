@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Release workflow with deployable artifacts.** When CI, CodeQL and Secret scan all pass on a push to
+  `production`, `.github/workflows/release.yml` publishes a GitHub Release tagged
+  `v<UTC commit date>-<short sha>` with a reproducible source tarball (`git archive` of the commit),
+  a CycloneDX SBOM, `SHA256SUMS` and a build provenance attestation, so StarlingTek can pull a
+  verified release instead of cloning. Never overwrites a tag, never releases another branch. See
+  [docs/RELEASES.md](docs/RELEASES.md).
+
 ### Changed
 
 - **Photo upload limit is now rolling and only protects the server.** It was a fixed hourly window
