@@ -23,6 +23,10 @@ const SLACK = ['https://hooks.slack', '.com/services/T0AAAAAAA/B0BBBBBBB/', 'abc
 const TEAMS = 'https://prod-12.westus.logic.azure.com/workflows/0a1b2c3d4e5f/triggers/manual/paths/invoke?api-version=2016-06-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=SECRETSIGNATURE123';
 const GCHAT = 'https://chat.googleapis.com/v1/spaces/AAAA1234/messages?key=KEYKEYKEYKEY&token=TOKENTOKENTOKEN';
 const NTFY = 'https://ntfy.sh/family-alerts-x7k2';
+const SLACK_HOST = new URL(SLACK).hostname;
+
+/** Hostnames of every http(s) URL found in some text, parsed rather than substring-matched. */
+const hostsIn = (text) => (String(text).match(/https?:\/\/[^\s"'\\<>]+/g) || []).map((u) => new URL(u).hostname);
 
 // --- URL validation ------------------------------------------------------
 
@@ -229,7 +233,7 @@ test('guardian adds a channel: sealed at rest, masked on the page, no secret in 
   assert.ok(!page.includes('abcdefghijklmnopqrstuvwx') && !page.includes('T0AAAAAAA'));
   const audit = JSON.stringify(await env.store.listSecurityAuditEvents());
   assert.ok(audit.includes('notify.channel_added'));
-  assert.ok(!audit.includes('abcdefghijklmnopqrstuvwx') && !audit.includes('hooks.slack.com') && !audit.includes('uvwx'));
+  assert.ok(!audit.includes('abcdefghijklmnopqrstuvwx') && !hostsIn(audit).includes(SLACK_HOST) && !audit.includes('uvwx'));
   // The guardian is told by email that a channel was added, without the address.
   const mail = notifier.sent.find((m) => /channel was added/.test(m.subject));
   assert.ok(mail && mail.to === 'parent@test.com' && !mail.text.includes('abcdefghijklmnopqrstuvwx'));
@@ -318,7 +322,8 @@ test('a pending approval alerts the OTHER guardian only, by their chosen channel
   assert.equal(sender.calls[0].url, DISCORD, 'only Sam\'s Discord');
   assert.match(sender.calls[0].body.content, /needs your approval/);
   assert.match(sender.calls[0].body.content, /Review: </);
-  assert.ok(!JSON.stringify(sender.calls).includes('hooks.slack.com'));
+  assert.deepEqual(sender.calls.map((c) => new URL(c.url).hostname), [new URL(DISCORD).hostname]);
+  assert.ok(!hostsIn(JSON.stringify(sender.calls)).includes(SLACK_HOST));
   const to = notifier.sent.map((m) => m.to);
   assert.deepEqual(to, ['parent2@test.com'], 'email (default on) goes to the other guardian only');
 });
@@ -391,5 +396,5 @@ test('a guardian\'s export never contains channel secrets', async (t) => {
   const res = await a.post('/settings/export');
   assert.equal(res.status, 200);
   const raw = res.buffer.toString('latin1');
-  assert.ok(!raw.includes('notifyChannels') && !raw.includes('hooks.slack.com'));
+  assert.ok(!raw.includes('notifyChannels') && !hostsIn(raw).includes(SLACK_HOST) && !raw.includes('/services/T0AAAAAAA'));
 });
