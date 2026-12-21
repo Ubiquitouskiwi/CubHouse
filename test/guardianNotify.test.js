@@ -377,7 +377,12 @@ test('a failed status write does not stop the approval fallback email', async (t
   const id = (await userDoc(env, parent2.id)).notifyChannels.channels[0].id;
   await b.post('/settings/notifications/events', { [`ch_${id}_approval`]: 'on' });
   notifier.sent.length = 0;
-  const update = env.store.updateUser.bind(env.store);
+  // The Postgres suite shares one store object across tests, so always put the real method back.
+  const original = env.store.updateUser;
+  t.after(() => {
+    env.store.updateUser = original;
+  });
+  const update = original.bind(env.store);
   env.store.updateUser = async (uid, changes) => {
     if (changes.notifyStatus) {
       throw new Error('database down');
