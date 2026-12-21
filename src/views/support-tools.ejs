@@ -1,0 +1,110 @@
+<%- include('partials/header') %>
+
+<section class="card">
+  <h1>Test tools</h1>
+  <p class="muted">
+    For the site's developer. These check that the site works. They show no photos, albums or family
+    content, and never show a password or key: only settings names, hosts and ports.
+  </p>
+  <p><a class="ghost-button" href="/support">Back to Support</a></p>
+</section>
+
+<section class="card" aria-labelledby="send-title">
+  <h2 id="send-title">Send a test email</h2>
+  <p class="muted">
+    Sends one fixed short message. It goes to your own address (<%= ownEmail %>) unless you enter one
+    other outside address. It cannot go to any account on this site. Limit: 5 per 15 minutes. Each send is
+    recorded in the audit trail with the address masked.
+  </p>
+  <% if (result) { %>
+    <div class="alert <%= result.ok ? 'alert-success' : 'alert-error' %>" role="<%= result.ok ? 'status' : 'alert' %>">
+      <p><%= result.ok ? 'OK. ' : 'Failed. ' %><%= result.message %></p>
+    </div>
+  <% } %>
+  <form method="post" action="/support/tools/email/test" class="stacked-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <label>
+      Send to (leave blank for your own address)
+      <input type="email" name="recipient" maxlength="254" autocomplete="off" spellcheck="false"
+        data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+    </label>
+    <button type="submit" class="primary-button">Send test email</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="email-title">
+  <h2 id="email-title">Email settings</h2>
+  <ul>
+    <li><strong>Transport:</strong> <%= email.transport %>
+      (<%= email.available ? 'mail can leave the server' : 'mail cannot leave the server' %>)</li>
+    <li><strong>Delivery state:</strong> <%= email.state %>
+      <% if (email.lastFailureAt) { %>, last failure <%= email.lastFailureAt.replace('T', ' ').slice(0, 19) %> UTC<% } %></li>
+    <% if (!email.smtp.set) { %>
+      <li><strong>SMTP_URL:</strong> not set</li>
+    <% } else if (!email.smtp.valid) { %>
+      <li><strong>SMTP_URL:</strong> set, but it does not parse</li>
+    <% } else { %>
+      <li><strong>SMTP host:</strong> <%= email.smtp.host %></li>
+      <li><strong>SMTP port:</strong> <%= email.smtp.port === null ? 'default for the scheme' : email.smtp.port %></li>
+      <li><strong>Scheme:</strong> <%= email.smtp.scheme %>
+        (<%= email.smtp.scheme === 'smtps' ? 'implicit TLS' : 'STARTTLS when offered' %>)</li>
+      <li><strong>Sign-in in URL:</strong> <%= email.smtp.hasAuth ? 'yes (not shown)' : 'no' %></li>
+    <% } %>
+    <li><strong>From (NOTIFY_FROM):</strong> <%= email.from %>
+      (domain: <%= email.fromDomain || 'none' %><%= email.fromProblem ? ', PROBLEM: ' + email.fromProblem : '' %>)
+      <% if (email.smtp.valid) { %>, sent through <%= email.smtp.host %><% } %></li>
+  </ul>
+  <% if (email.hints.length) { %>
+    <div class="alert alert-info" role="note">
+      <p><strong>Things to check</strong></p>
+      <ul>
+        <% email.hints.forEach(function (h) { %><li><%= h %></li><% }); %>
+      </ul>
+    </div>
+  <% } %>
+  <% if (verifyResult) { %>
+    <div class="alert <%= verifyResult.state === 'ok' ? 'alert-success' : 'alert-error' %>" role="status">
+      <p>State: <%= verifyResult.state %> (<%= verifyResult.ms %> ms). <%= verifyResult.message %></p>
+    </div>
+  <% } %>
+  <form method="post" action="/support/tools/email/verify" class="stacked-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <button type="submit" class="ghost-button">Verify connection</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="checks-title">
+  <h2 id="checks-title">Site checks</h2>
+  <ul>
+    <li><strong>App:</strong> <%= app.name %> <%= app.version %>, commit <%= app.commit || 'not set (APP_COMMIT)' %>,
+      Node <%= app.node %>, <%= app.environment %></li>
+    <li><strong>Time zone (APP_TIME_ZONE):</strong> <%= app.timeZone %></li>
+    <li><strong>Server time:</strong> <%= app.serverTimeUtc %> (<%= app.serverTimeLocal %>)</li>
+  </ul>
+  <% if (checks) { %>
+    <ul>
+      <li><strong>Database:</strong> <%= checks.database.ok ? 'OK' : 'Failed: ' + checks.database.reason %>
+        (<%= checks.database.ms %> ms)</li>
+      <li><strong>Media storage (<%= checks.media.backend %>):</strong>
+        <%= checks.media.ok ? 'OK, answers requests' : 'Failed: ' + checks.media.reason %> (<%= checks.media.ms %> ms)</li>
+    </ul>
+  <% } %>
+  <form method="post" action="/support/tools/checks" class="stacked-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <button type="submit" class="ghost-button">Check database and storage</button>
+  </form>
+  <p class="muted">The storage check asks for one object that cannot exist, so it reads no family content.</p>
+
+  <h3>Settings present (names only, never values)</h3>
+  <% [['Required', env.required], ['Email', env.email], ['Media storage (Spaces)', env.spaces]].forEach(function (g) { %>
+    <% if (g[1].length) { %>
+      <p><strong><%= g[0] %>:</strong>
+        <% g[1].forEach(function (v) { %>
+          <code><%= v.name %></code> <%= v.set ? 'set' : 'NOT SET' %><%= v === g[1][g[1].length - 1] ? '' : ', ' %>
+        <% }); %>
+      </p>
+    <% } %>
+  <% }); %>
+</section>
+
+<%- include('partials/footer') %>
