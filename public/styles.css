@@ -1315,13 +1315,6 @@ body.lightbox-open {
   max-height: 72vh;
   object-fit: contain;
   border-radius: 8px;
-  cursor: zoom-in;
-  transition: transform 0.15s ease;
-}
-
-.lightbox-image.is-zoomed {
-  transform: scale(1.8);
-  cursor: zoom-out;
 }
 
 .lightbox-caption {
@@ -2590,4 +2583,46 @@ button.reaction-chip:hover {
 .email-preview-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* --- Photo save deterrents (see public/photo-protect.js) ---
+   Photos the viewer may not download: no long-press callout, no selection or
+   drag, and the image ignores the pointer so the browser's "Save image" has no
+   image to act on. Taps and clicks reach the button or link around the image. */
+[data-protect-photo] {
+  /* WebKit hit-tests the container (the image ignores the pointer), so the
+     long-press callout must be switched off here as well as on the image. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.photo-protect-wrap {
+  display: block;
+  line-height: 0;
+}
+
+.contribution-thumb-wrap {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+[data-protect-photo] img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.lightbox-frame {
+  display: inline-block;
+  line-height: 0;
+  cursor: zoom-in;
+  transition: transform 0.15s ease;
+}
+
+.lightbox-frame.is-zoomed {
+  transform: scale(1.8);
+  cursor: zoom-out;
 }

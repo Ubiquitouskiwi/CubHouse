@@ -146,6 +146,16 @@ Further down:
 
 ![The Download history for this photo table, with a Ref code, who, when and network](img/guardian-photo-downloads.png)
 
+### What "No download" does and does not stop
+
+On a photo where a family member cannot download, the site turns off the browser's right-click and
+long-press "Save image" menu and image dragging for that photo. This is a deterrent, not a lock. It
+does not stop screenshots, screen recordings or the browser's developer tools, and no website can:
+only a phone app can block screenshots. That is why downloads carry a visible Ref code and are
+written to the Download history. Treat anything a person can see on screen as something they could
+copy, and share only with people you trust. You and family members who are allowed to download
+still get the normal **Download** button.
+
 ### Comments as a guardian
 
 You can remove any comment. Removed comments disappear for family members, but you still see them,

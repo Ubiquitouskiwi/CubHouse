@@ -70,6 +70,7 @@ module.exports = function pageRoutes(ctx) {
       photoCount: visiblePhotos.length,
       albumCount: myAlbums.length,
       recentPhotos: visiblePhotos.slice(0, 6),
+      isProtected: (photo) => !photoCapabilities(viewer, photo).download,
       recentAlbums: myAlbums.slice(0, 4),
       myUploads: allPhotos
         .filter((p) => p.uploadedBy === user.id)
