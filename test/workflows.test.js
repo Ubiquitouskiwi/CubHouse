@@ -56,3 +56,25 @@ test('ci.yml job names match the beta ruleset (docs/WORKFLOWS.md)', () => {
   }
   assert.ok(ci.includes('node: [20, 22, 24]'), 'the ruleset requires the Node 22 leg');
 });
+
+test('release.yml only releases production and keeps permissions per job', () => {
+  const code = lines('release.yml').filter((l) => !l.trim().startsWith('#'));
+  const text = code.join('\n');
+  assert.match(text, /^permissions: \{\}$/m, 'top-level permissions must be empty');
+  assert.match(text, /head_branch == 'production'/);
+  assert.match(text, /event == 'push'/);
+  assert.match(text, /refs\/heads\/production/);
+  assert.doesNotMatch(text, /^\s*(push|pull_request)\s*:/m, 'only workflow_run and workflow_dispatch');
+  // contents: write, id-token and attestations: write each appear once, in their own job.
+  assert.equal((text.match(/contents: write/g) || []).length, 1);
+  assert.equal((text.match(/id-token: write/g) || []).length, 1);
+  assert.equal((text.match(/attestations: write/g) || []).length, 1);
+  // Nothing is interpolated into a run: block; values go through env.
+  let runIndent = -1;
+  code.forEach((line, i) => {
+    const indent = line.length - line.trimStart().length;
+    if (runIndent >= 0 && line.trim() && indent <= runIndent) runIndent = -1;
+    if (runIndent >= 0) assert.ok(!line.includes('${{'), `release.yml:${i + 1} interpolates in a run: block`);
+    if (/^\s*(- )?run:\s*[|>]/.test(line)) runIndent = indent;
+  });
+});

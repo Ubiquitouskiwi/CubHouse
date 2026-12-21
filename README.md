@@ -15,7 +15,7 @@
 ![Node 20+](https://img.shields.io/badge/node-20%2B-brightgreen.svg)
 ![No ads, no analytics, no third parties](https://img.shields.io/badge/privacy-no_third_parties-2e8b6e.svg)
 
-[CI runs](https://github.com/Ubiquitouskiwi/CubHouse/actions/workflows/ci.yml) · [CodeQL](https://github.com/Ubiquitouskiwi/CubHouse/actions/workflows/codeql.yml) · [Secret scan](https://github.com/Ubiquitouskiwi/CubHouse/actions/workflows/gitleaks.yml) · [Scorecard report](https://scorecard.dev/viewer/?uri=github.com/Ubiquitouskiwi/CubHouse) · [License](./LICENSE) · [Security policy](./SECURITY.md) · [Deploy guide](./docs/DEPLOY.md) · [Contributing](./CONTRIBUTING.md)
+[CI runs](https://github.com/Ubiquitouskiwi/CubHouse/actions/workflows/ci.yml) · [CodeQL](https://github.com/Ubiquitouskiwi/CubHouse/actions/workflows/codeql.yml) · [Secret scan](https://github.com/Ubiquitouskiwi/CubHouse/actions/workflows/gitleaks.yml) · [Scorecard report](https://scorecard.dev/viewer/?uri=github.com/Ubiquitouskiwi/CubHouse) · [License](./LICENSE) · [Security policy](./SECURITY.md) · [Deploy guide](./docs/DEPLOY.md) · [Releases](./docs/RELEASES.md) · [Contributing](./CONTRIBUTING.md)
 
 Each deployment can show its own site name: set `APP_NAME` (it defaults to "Cubhouse").
 

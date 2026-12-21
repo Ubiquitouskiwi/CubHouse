@@ -1,0 +1,249 @@
+name: Release
+
+# Publishes a deployable release of the production branch as a GitHub Release,
+# so StarlingTek can pull a tested, checksummed, attested tarball instead of
+# running `git clone`. docs/RELEASES.md is the full description.
+#
+# Triggers:
+#   - workflow_run: any of CI, CodeQL or Secret scan finishing successfully for a
+#     push to production. The gate job then requires ALL THREE to have passed on
+#     that exact commit, and that the commit is still the production tip, so the
+#     release is cut once, by whichever check finishes last.
+#   - workflow_dispatch: a manual release of production's tip (Actions -> Release
+#     -> Run workflow, "Use workflow from: production"). Runs the same gate.
+# No other branch ever releases. A workflow_run job always runs the copy of this
+# file on the default branch (beta), but it checks out the production commit.
+#
+# Tag: v<UTC commit date>-<short sha>, the same scheme as the StarlingTek repo's
+# own releases. Unique per commit; an existing tag or release is never touched.
+#
+# Jobs are split so each holds only the permission it needs:
+#   gate (read) -> build (read) -> attest (id-token, attestations) -> publish (contents: write)
+on:
+  workflow_run:
+    workflows: [CI, CodeQL, Secret scan]
+    types: [completed]
+  workflow_dispatch: {}
+
+# One release at a time; never cancel one half way.
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'production' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: ${{ steps.gate.outputs.ready }}
+      sha: ${{ steps.gate.outputs.sha }}
+      tag: ${{ steps.gate.outputs.tag }}
+    steps:
+      - name: Check the commit and pick the tag
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_SHA: ${{ github.sha }}
+          DISPATCH_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          skip() { echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice title=No release::$1"; exit 0; }
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$DISPATCH_REF" != "refs/heads/production" ]; then
+              echo "::error title=Wrong branch::Release only runs on production (started on $DISPATCH_REF). Pick 'Use workflow from: production'."
+              exit 1
+            fi
+            sha="$DISPATCH_SHA"
+          else
+            sha="$RUN_SHA"
+          fi
+          case "$sha" in
+            *[!0-9a-f]*|"") echo "::error::unexpected commit id"; exit 1 ;;
+          esac
+
+          # The commit must still be production's tip: never release a stale one.
+          tip="$(gh api "repos/$GH_REPO/git/ref/heads/production" --jq .object.sha)"
+          [ "$tip" = "$sha" ] || skip "${sha::7} is no longer the production tip (${tip::7})."
+
+          # All three checks must have passed on this commit.
+          for wf in ci.yml codeql.yml gitleaks.yml; do
+            conclusion="$(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?head_sha=$sha&event=push&branch=production&per_page=1" \
+              --jq '.workflow_runs[0].conclusion // "none"')"
+            [ "$conclusion" = "success" ] || skip "$wf is '$conclusion' for ${sha::7}; waiting for it."
+          done
+
+          # Tag from the commit's own UTC date, so it does not depend on when the run starts.
+          committed="$(gh api "repos/$GH_REPO/commits/$sha" --jq .commit.committer.date)"
+          tag="v$(date -u -d "$committed" +%Y.%m.%d)-${sha::7}"
+
+          # Never overwrite: an existing tag or published release means this commit is done.
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            skip "$tag already exists."
+          fi
+
+          {
+            echo "ready=true"
+            echo "sha=$sha"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag from $sha"
+
+  build:
+    name: Build the release files
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: No real names in the release contents
+        env:
+          FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
+        run: node scripts/check-forbidden-names.js --tree
+
+      - name: Software bill of materials (production dependencies)
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # Full install (no scripts run): npm sbom checks the whole tree, then --omit=dev
+          # keeps only the production dependencies in the output.
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --omit=dev --sbom-format cyclonedx > "out/cubhouse-${TAG}.sbom.cdx.json"
+          rm -rf node_modules
+
+      - name: Build the tarball and checksums
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: scripts/build-release.sh "$TAG" out "$SHA"
+
+      - name: Write the release notes
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          {
+            echo "Release of \`production\` at ${SHA}. package.json version ${version}."
+            echo
+            echo "Verify and consume this release: see docs/RELEASES.md."
+            echo
+            echo '```'
+            echo "sha256sum -c SHA256SUMS"
+            echo "gh attestation verify cubhouse-${TAG}.tar.gz --repo ${REPO}"
+            echo '```'
+            echo
+            # The first CHANGELOG section that has any text under its heading.
+            echo '### Changes (from CHANGELOG.md)'
+            awk '/^## /{ if (body) exit; head=$0; next } head && NF { body=1 } head { print }' CHANGELOG.md
+          } > out/NOTES.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  attest:
+    name: Attest build provenance
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: out
+
+      - name: Checksums still match
+        working-directory: out
+        run: sha256sum -c SHA256SUMS
+
+      # One attestation covering every file listed in SHA256SUMS (tarball + SBOM).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: out/SHA256SUMS
+
+  publish:
+    name: Publish the GitHub Release
+    needs: [gate, build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: out
+
+      - name: Checksums still match
+        working-directory: out
+        run: sha256sum -c SHA256SUMS
+
+      - name: Create the release as a draft, then publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.gate.outputs.tag }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # A draft left by an earlier failed run holds no tag and was never
+          # visible to consumers, so it is safe to replace. A published release
+          # is never touched.
+          stale="$(gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq "[.[] | select(.tag_name == \"$TAG\" and .draft)] | .[0].id // empty")"
+          if [ -n "$stale" ]; then
+            gh api -X DELETE "repos/$GH_REPO/releases/$stale"
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::tag $TAG appeared while this run was working; not overwriting"
+            exit 1
+          fi
+          # The tag is created at the commit by the publish step below, not before.
+          gh release create "$TAG" \
+            "out/cubhouse-${TAG}.tar.gz" \
+            "out/cubhouse-${TAG}.sbom.cdx.json" \
+            out/SHA256SUMS \
+            --draft \
+            --target "$SHA" \
+            --title "$TAG" \
+            --notes-file out/NOTES.md
+          gh release edit "$TAG" --draft=false --latest
