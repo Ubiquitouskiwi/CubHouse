@@ -2,6 +2,7 @@
 
 const config = require('./config');
 const { logger } = require('./logger');
+const { renderEmail } = require('./services/emailLayout');
 
 /**
  * Guardian notifications: new-device sign-ins, invite redemptions, lockouts,
@@ -21,6 +22,34 @@ const { logger } = require('./logger');
  * (at boot and every few hours), every send updates the state, and
  * `status()` feeds /readyz so an external uptime check sees it.
  */
+
+/**
+ * Wrap a plain notice in the shared layout (src/services/emailLayout.js).
+ * Guardian notices get an "Open the admin page" button; nothing else is added.
+ */
+function buildNoticeEmail({ appName, origin, subject, text, adminLink = false }) {
+  // A misconfigured origin must not drop a security notice: send it without the button.
+  const url = `${origin}/admin`;
+  const button = adminLink && /^https?:\/\/[^\s"'<>]+$/i.test(url) ? { label: 'Open the admin page', url } : null;
+  return renderEmail({
+    appName,
+    subject,
+    text,
+    ...(button ? { button } : {}),
+    footerNote: adminLink ? `Sent by ${appName} to its guardians.` : `Sent by ${appName}.`,
+  });
+}
+
+/**
+ * The simple way to send a new email: a recipient, a subject and the body
+ * text (rules in src/services/emailLayout.js); the layout adds the rest.
+ * Extras (button, codeBox, after) are optional. Throws on failure, like
+ * notifier.sendEmail, and has no "[App]" subject prefix.
+ */
+async function sendBrandedEmail(notifier, { to, subject, text, ...extras }) {
+  const mail = renderEmail({ appName: config.app.name, subject, text, ...extras });
+  await notifier.sendEmail({ to, subject, text: mail.text, html: mail.html });
+}
 
 function createNotifier({ transport = config.notifications.transport, createTransport } = {}) {
   const sent = [];
@@ -45,6 +74,8 @@ function createNotifier({ transport = config.notifications.transport, createTran
       .slice(0, 200);
     logger.error({ err: { message } }, 'email delivery failing');
   }
+
+  const appInfo = () => ({ appName: config.app.name, origin: config.publicOrigin });
 
   async function deliver(to, subject, text, html) {
     if (transport === 'memory') {
@@ -90,10 +121,9 @@ function createNotifier({ transport = config.notifications.transport, createTran
       const guardians = users.filter(
         (u) => u.role === 'parent' && !u.disabled && u.id !== excludeUserId
       );
+      const mail = buildNoticeEmail({ ...appInfo(), subject, text, adminLink: true });
       await Promise.all(
-        guardians.map((g) =>
-          deliver(g.email, `[${config.app.name}] ${subject}`, `${text}\n\n${config.publicOrigin}/admin`)
-        )
+        guardians.map((g) => deliver(g.email, `[${config.app.name}] ${subject}`, mail.text, mail.html))
       );
     } catch (err) {
       logger.warn({ err: { message: err.message } }, 'guardian notification failed');
@@ -103,7 +133,8 @@ function createNotifier({ transport = config.notifications.transport, createTran
   async function notifyUser(user, { subject, text }) {
     try {
       if (user && user.email && !user.disabled) {
-        await deliver(user.email, `[${config.app.name}] ${subject}`, text);
+        const mail = buildNoticeEmail({ ...appInfo(), subject, text });
+        await deliver(user.email, `[${config.app.name}] ${subject}`, mail.text, mail.html);
       }
     } catch (err) {
       logger.warn({ err: { message: err.message } }, 'user notification failed');
@@ -127,10 +158,12 @@ function createNotifier({ transport = config.notifications.transport, createTran
     if (!emailAvailable()) {
       throw new Error('email is not configured');
     }
-    await deliver(to, subject, text, html);
+    // Every message is branded: a caller that gives no HTML gets the layout built from its text.
+    const mail = html ? { text, html } : renderEmail({ appName: config.app.name, subject, text });
+    await deliver(to, subject, mail.text, mail.html);
   }
 
   return { notifyGuardians, notifyUser, sendEmail, emailAvailable, verify, status, sent };
 }
 
-module.exports = { createNotifier };
+module.exports = { createNotifier, buildNoticeEmail, sendBrandedEmail };

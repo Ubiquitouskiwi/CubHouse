@@ -32,6 +32,32 @@
   </form>
 </section>
 
+<section class="card" aria-labelledby="preview-title">
+  <h2 id="preview-title">Email previews</h2>
+  <p class="muted">
+    Every email the site sends, drawn from one shared layout, with made-up sample names and a made-up
+    code. Light and dark are shown side by side. Nothing is sent and no family data is read.
+  </p>
+  <% previews.forEach(function (p) { %>
+    <h3><%= p.label %></h3>
+    <p class="muted">Subject: <%= p.subject %></p>
+    <div class="email-preview-pair">
+      <% ['light', 'dark'].forEach(function (scheme) { %>
+        <figure class="email-preview">
+          <figcaption class="muted"><%= scheme === 'light' ? 'Light' : 'Dark' %></figcaption>
+          <iframe sandbox="" loading="lazy" referrerpolicy="no-referrer"
+            title="<%= p.label %>, <%= scheme %> mode"
+            src="/support/tools/email-preview/<%= p.id %>/<%= scheme %>"></iframe>
+        </figure>
+      <% }); %>
+    </div>
+    <details>
+      <summary>Plain-text version</summary>
+      <pre class="email-preview-text"><%= p.text %></pre>
+    </details>
+  <% }); %>
+</section>
+
 <section class="card" aria-labelledby="email-title">
   <h2 id="email-title">Email settings</h2>
   <ul>

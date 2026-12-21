@@ -170,6 +170,16 @@ test('unlock needs the typed word and a fresh code, then clears the lockout', as
   // Notified by email (member and guardians), then in the app at sign-in.
   assert.ok(env.notifier.sent.some((m) => m.to === member.email && /developer/.test(m.subject)));
   assert.ok(env.notifier.sent.some((m) => m.to === 'parent@test.com' && /Support action/.test(m.subject)));
+  // Both support-action emails use the shared layout, with the "[App]" prefix and no full address.
+  const supportMails = env.notifier.sent.filter((m) => /developer|Support action/.test(m.subject));
+  assert.equal(supportMails.length, 2);
+  for (const m of supportMails) {
+    assert.ok(m.subject.startsWith(`[${config.app.name}] `), m.subject);
+    assert.match(m.html, /^<!DOCTYPE html>/);
+    assert.match(m.html, /class="ch-badge"/);
+    assert.match(m.html, /prefers-color-scheme: dark/);
+    assert.ok(!m.html.includes(member.email) && !m.text.includes(member.email), 'full address in a support email');
+  }
   const m = env.client();
   assert.equal((await m.login(member.email)).location, '/home');
   assert.match((await m.get('/home')).body, /the site&#39;s developer unlocked your sign-in/);
