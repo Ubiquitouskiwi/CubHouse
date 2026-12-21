@@ -10,7 +10,7 @@ const pkg = require('../../package.json');
  * variables.
  */
 
-const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
+const EMAIL_RE = /^[^\s@<>",;():\\]+@[^\s@<>",;():\\]+\.[^\s@<>",;():\\]+$/;
 
 /** One plain address, no lists, no display name, no header-injection characters. */
 function parseSingleAddress(value) {
