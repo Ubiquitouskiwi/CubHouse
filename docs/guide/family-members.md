@@ -171,16 +171,23 @@ You can share your own pictures with the family. The guardians check each one fi
 
 ![On a phone: a summary reading 4 photos sent, 1 failed with a See the photos you sent in button, and a video at the top of the list marked Failed, This is a video](img/member-contribute.png)
 
-- Each photo shows where it is: **Waiting**, **Uploading** with a percentage, **Saving**, then
-  **Sent for approval** or **Failed** with the reason. A failed photo does not stop the others.
-- Above the list, the form says how many more photos you can add right now. If you pick more than
-  that, it keeps the first ones you picked, tells you how many it kept and lists the ones it left
-  out, and says when your limit resets. At zero, picking is switched off until then.
-- If something fails because of the connection, select **Retry** (or **Retry failed**) once you have
+- Right after you pick photos, the page checks which ones are already on the site and tells you,
+  for example "3 of these are already on the site and will be skipped, 12 are new". Only the new
+  ones are sent.
+- Each photo shows where it is: **Checking**, **Waiting**, **Starting**, **Uploading** with a
+  percentage, **Saving**, then **Sent for approval**, **Already on the site** or **Failed** with the
+  reason. A failed photo does not stop the others.
+- Pick as many as you like. The site takes a few photos at a time so it is not overloaded; the rest
+  wait in line and start by themselves, and a waiting photo says when it starts ("starts in about 20
+  seconds"). Nothing you pick is left out. **Keep the page open** until the queue finishes: photos
+  still waiting do not upload if you close it. If you do close it, pick them again later; photos
+  that already went up are skipped automatically.
+- If something fails because of the connection, select **Retry** (or **Retry all failed**) once you have
   signal again. **Cancel** stops a photo that has not finished sending.
-- At the end, a summary says how many were sent. Select **See the photos you sent in** to check on
+- At the end, a report lists the photos in groups (**Uploaded**, **Already on the site**, **Waiting or
+  not sent**, **Failed**) with their names and small previews. Select **See the photos you sent in** to check on
   them.
-- JPEG, PNG, WebP or AVIF, up to 15 MB each, about 120 an hour. Videos can't be sent yet. iPhone
+- JPEG, PNG, WebP or AVIF, up to 15 MB each. Videos can't be sent yet. iPhone
   photos may need a setting change; see
   [Troubleshooting](troubleshooting.md#my-photo-will-not-upload).
 - Location and camera details are removed automatically.
