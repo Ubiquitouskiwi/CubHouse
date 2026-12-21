@@ -10,7 +10,7 @@ const pkg = require('../../package.json');
  * variables.
  */
 
-const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
+const EMAIL_RE = /^[^\s@<>",;():\\]+@[^\s@<>",;():\\]+\.[^\s@<>",;():\\]+$/;
 
 /** One plain address, no lists, no display name, no header-injection characters. */
 function parseSingleAddress(value) {
@@ -101,7 +101,7 @@ function smtpHints({ smtp, from, transport }) {
     }
     if (smtp.scheme === 'smtps' && smtp.port !== null && smtp.port !== 465) {
       hints.push(
-        `smtps:// means implicit TLS, which is normally port 465. On port ${smtp.port} use smtp:// (STARTTLS) instead.`
+        `smtps:// uses implicit TLS. Confirm port ${smtp.port} supports implicit TLS; if your provider requires STARTTLS, use smtp:// (STARTTLS) instead.`
       );
     }
     if (smtp.scheme === 'smtp' && smtp.port === 465) {

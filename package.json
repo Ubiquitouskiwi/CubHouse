@@ -19,7 +19,7 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1178.0",
+    "@aws-sdk/client-s3": "3.1193.0",
     "bcryptjs": "2.4.3",
     "busboy": "1.6.0",
     "connect-flash": "0.1.1",
@@ -28,9 +28,9 @@
     "dotenv": "18.0.10",
     "ejs": "3.1.10",
     "express": "4.22.3",
-    "express-rate-limit": "8.7.5",
+    "express-rate-limit": "8.7.6",
     "express-session": "1.19.0",
-    "nodemailer": "10.6.6",
+    "nodemailer": "10.6.7",
     "helmet": "9.0.0",
     "pg": "8.23.1",
     "pino": "10.4.0",
@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "eslint-plugin-security": "4.2.1",
     "globals": "17.15.0"
   },
