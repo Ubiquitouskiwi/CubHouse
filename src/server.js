@@ -31,6 +31,8 @@ const adminRoutes = require('./routes/admin');
 const photoRoutes = require('./routes/photos');
 const albumRoutes = require('./routes/albums');
 const supportRoutes = require('./routes/support');
+const supportToolsRoutes = require('./routes/supportTools');
+const { parseFrom } = require('./services/devTools');
 const usageRoutes = require('./routes/usage');
 
 // Stylesheet cache-busting token, computed once at boot (not per request).
@@ -166,6 +168,7 @@ async function buildApp(store, options = {}) {
 
   app.use('/', authRoutes(ctx));
   app.use('/', supportRoutes(ctx));
+  app.use('/', supportToolsRoutes(ctx));
   app.use('/', pageRoutes(ctx));
   app.use('/', accountRoutes(ctx));
   app.use('/', usageRoutes(ctx));
@@ -340,6 +343,13 @@ async function main() {
   // site: family members can still view photos while it is fixed.
   if ((await notifier.verify()) === 'failing') {
     logger.error('Startup email check FAILED: guardian alerts and approvals will not be delivered. See /readyz.');
+  }
+  // A warning, not a failure: a bad sender only shows when a provider rejects a send.
+  if (config.notifications.transport === 'smtp') {
+    const fromProblem = parseFrom(config.notifications.from).problem;
+    if (!process.env.NOTIFY_FROM || fromProblem) {
+      logger.warn('NOTIFY_FROM is unset or not on a real domain: email providers reject such senders. Set it to an address on a verified domain.');
+    }
   }
   setInterval(() => notifier.verify(), 6 * 60 * 60 * 1000).unref();
 
