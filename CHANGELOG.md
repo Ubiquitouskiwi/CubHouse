@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Developer test tools under Support (**Support, Test tools**, support account only; guardians and
+  members get 403). **Send a test email**: one fixed message to the support account's own address,
+  or to one other outside address (never to an address that belongs to an account on the site);
+  limited to 5 per 15 minutes; shows OK or the provider's rejection text (SMTP reply, addresses
+  masked, 200 characters); each send is audit-logged as `support.test_email` with the address
+  masked. It needs sign-in with two-step verification and a CSRF token but no fresh authenticator
+  code, because the message is fixed and changes nothing. **Email settings**: transport, delivery
+  state and last failure, SMTP host, port and scheme (never the user name or password), the From
+  address with its domain next to the SMTP host, a **Verify connection** button, and hints for
+  common mistakes (smtps on port 587 or 2587, port 465 with smtp, ports 25/465/587 blocked on
+  DigitalOcean, From at localhost or not a valid address, Resend needing a verified From domain).
+  **Site checks**: version, optional `APP_COMMIT`, time zone and server time, a database check, a
+  media-storage check (asks for an object that cannot exist), and which required settings are set
+  (names only). With `NOTIFY_TRANSPORT=smtp` the server logs a warning at start when `NOTIFY_FROM`
+  is unset or not on a real domain. No database change.
 - Invitee emails in Admin are masked by default, with a per-row **Show** button. On **Changes
   waiting on a guardian** and in the invite codes table, the address is no longer in the page;
   **Show** fetches that one row's address (guardians only, rate limited, never cached), reveals it
