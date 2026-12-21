@@ -1,6 +1,8 @@
 'use strict';
 
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const config = require('../config');
+const { createUploadGate } = require('./uploadGate');
 
 /**
  * Rate limiters, created per app instance so state never leaks between apps
@@ -24,36 +26,21 @@ function ipKey(req) {
   return ipKeyGenerator(req.ip || '0.0.0.0');
 }
 
-// Photos one person may upload per hour. Shown on the upload form so a big
-// batch is not a surprise.
-const UPLOADS_PER_HOUR = 120;
 const INVITE_EMAILS_PER_HOUR = 10;
-const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
 
-// One key function for the upload limiter AND the allowance read, so the number
-// shown to a person is always the number the limiter counts against.
+// One key function for the upload gate AND the allowance read, so the number
+// shown to a person is always the number the gate counts against.
 function uploadKey(req) {
   return `u:${(req.session && req.session.userId) || ipKey(req)}`;
 }
 
-/**
- * Pure: what is left of a rolling limit. `info` is the limiter store's
- * { totalHits, resetTime } for the key (undefined when never hit).
- * resetTime is null while nothing is used, because no window is running.
- */
-function computeAllowance({ limit, info, now = Date.now() }) {
-  const resetMs = info && info.resetTime ? new Date(info.resetTime).getTime() : 0;
-  const live = Boolean(info) && resetMs > now;
-  const used = live ? Math.max(0, info.totalHits || 0) : 0;
-  return {
-    limit,
-    used,
-    remaining: Math.max(0, limit - used),
-    resetTime: live ? new Date(resetMs).toISOString() : null,
-  };
-}
-
-function createRateLimiters({ storeFactory } = {}) {
+function createRateLimiters({ storeFactory, uploads = config.uploads, now } = {}) {
+  const uploadGate = createUploadGate({
+    limit: uploads.rateLimit,
+    windowMs: uploads.rateWindowSeconds * 1000,
+    concurrency: uploads.concurrency,
+    now,
+  });
   const make = (name, opts) =>
     rateLimit({
       standardHeaders: 'draft-7',
@@ -76,11 +63,34 @@ function createRateLimiters({ storeFactory } = {}) {
       ...opts,
     });
 
-  const uploadLimiter = make('upload', {
-    windowMs: UPLOAD_WINDOW_MS,
-    limit: UPLOADS_PER_HOUR,
+  // Rolling-window + concurrency admission for photo uploads (see uploadGate).
+  // Answers 429 with Retry-After, so the browser queue can wait and go on.
+  // A request that turns out to be a duplicate calls req.uploadSlot.refund().
+  const uploadLimiter = (req, res, next) => {
+    const slot = uploadGate.admit(uploadKey(req));
+    if (!slot.ok) {
+      const message =
+        slot.code === 'busy'
+          ? 'Other photos are still being saved. This one will start in a moment.'
+          : 'You are adding photos quickly. This one will start automatically in a little while.';
+      res.status(429).set('Retry-After', String(slot.retryAfterSeconds));
+      if (req.accepts(['html', 'json']) === 'json') {
+        return res.json({ ok: false, error: { code: slot.code, message, retryAfter: slot.retryAfterSeconds } });
+      }
+      return res.render('error', { title: 'Slow down', message });
+    }
+    req.uploadSlot = slot;
+    res.on('close', slot.release);
+    return next();
+  };
+
+  // "Which of these are already on the site?" Cheap, but each call can carry
+  // many hashes, so it has its own per-person ceiling.
+  const hashCheckLimiter = make('hash-check', {
+    windowMs: 10 * 60 * 1000,
+    limit: 30,
     keyGenerator: uploadKey,
-    message: 'Upload limit reached for now. Please try again later.',
+    message: 'Too many checks just now. Please wait a moment.',
   });
 
   return {
@@ -117,10 +127,10 @@ function createRateLimiters({ storeFactory } = {}) {
       message: 'You are posting very quickly. Please wait a few minutes.',
     }),
     uploadLimiter,
-    // Reads (never increments) how many uploads this person has left, from the
-    // same limiter and key that enforce the limit.
-    uploadAllowance: async (req) =>
-      computeAllowance({ limit: UPLOADS_PER_HOUR, info: await uploadLimiter.getKey(uploadKey(req)) }),
+    hashCheckLimiter,
+    // Reads (never counts) what this person has left, from the same gate and
+    // key that enforce the limit.
+    uploadAllowance: async (req) => uploadGate.allowance(uploadKey(req)),
     reauthLimiter: make('reauth', {
       windowMs: 15 * 60 * 1000,
       limit: 10,
@@ -154,4 +164,4 @@ function createRateLimiters({ storeFactory } = {}) {
   };
 }
 
-module.exports = { createRateLimiters, computeAllowance, UPLOADS_PER_HOUR, INVITE_EMAILS_PER_HOUR };
+module.exports = { createRateLimiters, INVITE_EMAILS_PER_HOUR };

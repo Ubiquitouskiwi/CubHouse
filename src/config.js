@@ -119,6 +119,15 @@ const config = {
   uploads: {
     maxBytes: num(env.UPLOAD_MAX_BYTES, 15 * 1024 * 1024),
     maxPixels: num(env.UPLOAD_MAX_PIXELS, 50 * 1000 * 1000),
+    // Overload protection, NOT a storage cap. A rolling window: at most
+    // rateLimit uploads in any rateWindowSeconds per person, and at most
+    // concurrency uploads being processed at the same moment. Photos over the
+    // limit wait in the person's browser and go on automatically.
+    rateLimit: Math.max(1, num(env.UPLOAD_RATE_LIMIT, 60)),
+    rateWindowSeconds: Math.max(1, num(env.UPLOAD_RATE_WINDOW_SECONDS, 600)),
+    concurrency: Math.max(1, num(env.UPLOAD_CONCURRENCY, 3)),
+    // Hashes one "already on the site?" check may carry.
+    hashCheckMax: 500,
     // Detected (magic-byte) formats accepted. The declared MIME is ignored.
     allowedFormats: ['jpeg', 'png', 'webp', 'heif', 'avif'],
   },

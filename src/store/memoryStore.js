@@ -520,6 +520,7 @@ class MemoryStore {
     commentsEnabled,
     reactionsEnabled,
     profileId,
+    contentHash,
   }) {
     const photo = {
       id: crypto.randomUUID(),
@@ -543,10 +544,25 @@ class MemoryStore {
       commentsEnabled: commentsEnabled !== false,
       reactionsEnabled: reactionsEnabled !== false,
       profileId: profileId || null,
+      // SHA-256 of the file as sent (hex). Only used to spot the same person
+      // uploading the same file twice; never shown to anyone.
+      contentHash: contentHash || null,
       createdAt: new Date().toISOString(),
     };
     this.photos.set(photo.id, photo);
     return copyPhoto(photo);
+  }
+
+  /** Which of these SHA-256 hashes this person has already uploaded. */
+  async findUploadedHashes(userId, hashes) {
+    const wanted = new Set(hashes);
+    const found = new Set();
+    for (const p of this.photos.values()) {
+      if (p.uploadedBy === userId && p.contentHash && wanted.has(p.contentHash)) {
+        found.add(p.contentHash);
+      }
+    }
+    return [...found];
   }
 
   async findPhotoById(id) {
