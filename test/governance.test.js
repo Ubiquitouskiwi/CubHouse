@@ -208,8 +208,20 @@ test('retention: two instances (a deploy swap) send the daily download digest on
   // Both instances tick at the same moment against the shared store.
   const [first, second] = await Promise.all([runRetention(deps), runRetention(deps)]);
   assert.equal([first, second].filter((r) => r.digestSent).length, 1);
-  // A restart later the same day does not send another.
-  assert.equal((await runRetention({ ...deps, now: now + 60 * 1000 })).digestSent, false);
+  // A restart later the same UTC day does not send another. The digest is
+  // claimed per UTC day, so keep "later" inside today: a run that starts just
+  // before UTC midnight must not roll over into tomorrow's claim.
+  const endOfUtcDay = Date.UTC(
+    new Date(now).getUTCFullYear(),
+    new Date(now).getUTCMonth(),
+    new Date(now).getUTCDate(),
+    23,
+    59,
+    59,
+    999
+  );
+  const later = Math.min(now + 60 * 1000, endOfUtcDay);
+  assert.equal((await runRetention({ ...deps, now: later })).digestSent, false);
   const sent = env.notifier.sent.filter((m) => /download summary/.test(m.subject)).length - before;
   // Two guardians get one copy each from the single run, never two runs' worth.
   assert.equal(sent, 2);
